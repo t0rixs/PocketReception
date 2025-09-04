@@ -1,6 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: 'https://ifxkwijtqmkgcsxvgxqv.supabase.co',
+    anonKey:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlmeGt3aWp0cW1rZ2NzeHZneHF2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY5NjIwNjUsImV4cCI6MjA3MjUzODA2NX0.cI9S24ipNDErcYPuUSjcYtD9lK69hvIVh-ocHfJCqQs',
+  );
+  //テスト用
+  final client = Supabase.instance.client;
+  final res = await client.auth.signUp(
+    email: 'john.doe@example.com',
+    password: 'password',
+  );
+  if (res.user != null) {
+    debugPrint('ユーザー作成成功');
+  } else {
+    debugPrint('ユーザー作成失敗');
+  }
+  final user = client.auth.currentUser;
+  print(user);
+  //ここまで
   runApp(const MyApp());
 }
 
