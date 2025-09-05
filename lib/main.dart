@@ -4,6 +4,8 @@ import 'package:pocket_reception/login.dart';
 import 'package:pocket_reception/user/home.dart';
 import 'package:pocket_reception/provider.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pocket_reception/user/mypage.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,13 +39,23 @@ class MyApp extends StatelessWidget {
       );
     }
 
-    final provider = Provider.of<UserProvider>(context);
-
     final user = Supabase.instance.client;
-    provider.setClient(user);
+    final prefs = SharedPreferences.getInstance();
+    final selectedIndex = prefs.then(
+      (value) => value.getInt('selectedIndex') ?? 0,
+    );
 
     if (user.auth.currentUser != null) {
-      return widget(const HomeScreen());
+      switch (selectedIndex) {
+        case 1:
+          return widget(HomeScreen());
+        case 2:
+          return widget(HomeScreen());
+        case 3:
+          return widget(MypageScreen());
+        default:
+          return widget(HomeScreen());
+      }
     } else {
       return widget(const LoginScreen());
     }
