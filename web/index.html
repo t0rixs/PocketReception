@@ -20,11 +20,18 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A new Flutter project.">
 
+  <!-- Camera permissions for Web -->
+  <meta name="camera-permissions" content="true">
+  <meta name="camera-access" content="true">
+
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="pocket_reception">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Flutter renderer -->
+  <meta name="flutter-renderer" content="html">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
@@ -33,6 +40,20 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+    // カメラ初期化のための非同期関数
+    async function initCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach(track => track.stop());
+      } catch (e) {
+        console.error('Camera initialization failed:', e);
+      }
+    }
+    
+    // ページ読み込み時にカメラを初期化
+    window.addEventListener('load', initCamera);
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
