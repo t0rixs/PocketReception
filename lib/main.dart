@@ -6,6 +6,9 @@ import 'package:pocket_reception/provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pocket_reception/user/mypage.dart';
+import 'dart:io';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +19,10 @@ void main() async {
   );
   runApp(
     MultiProvider(
-      providers: [ChangeNotifierProvider(create: (context) => UserProvider())],
+      providers: [
+        ChangeNotifierProvider(create: (context) => UserProvider()),
+        ChangeNotifierProvider(create: (context) => BookProvider()),
+      ],
       child: const MyApp(),
     ),
   );
@@ -60,4 +66,13 @@ class MyApp extends StatelessWidget {
       return widget(const LoginScreen());
     }
   }
+}
+
+Future<File> urlToFile(String url) async {
+  final response = await http.get(Uri.parse(url));
+  final bytes = response.bodyBytes;
+  final temp = await getTemporaryDirectory();
+  final file = File('${temp.path}/$url');
+  await file.writeAsBytes(bytes);
+  return file;
 }
