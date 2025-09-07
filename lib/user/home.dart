@@ -29,15 +29,12 @@ Widget bottomBar(BuildContext context, int selectedIndex) {
           builder: (_) {
             switch (index) {
               case 1:
-                // TODO: RentScreenの実装後に修正
-
-                return RentScreen(); // 一時的に同じ画面に遷移
+                return RentScreen();
               case 2:
                 // TODO: ReturnScreenの実装後に修正
                 return const HomeScreen(); // 一時的に同じ画面に遷移
               case 3:
-                // TODO: MypageScreenの実装後に修正
-                return const MypageScreen(); // 一時的に同じ画面に遷移
+                return const MypageScreen();
               default:
                 return const HomeScreen();
             }
@@ -133,7 +130,6 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
           ),
-
           ListView.builder(
             shrinkWrap: true,
             itemBuilder: (context, index) {
