@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pocket_reception/user/home.dart';
 
 class MypageScreen extends StatelessWidget {

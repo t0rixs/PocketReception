@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 
 class UserProvider with ChangeNotifier {
   SupabaseClient _client = Supabase.instance.client;
@@ -22,6 +21,20 @@ class BookProvider with ChangeNotifier {
 
   void clearWillRentBooks() {
     _willRentBooks.clear();
+    notifyListeners();
+  }
+}
+
+class ExistedBookProvider with ChangeNotifier {
+  List<Map<String, dynamic>> _existBooks = [];
+  List<Map<String, dynamic>> get existBooks => _existBooks;
+  void addExistBooks(List<Map<String, dynamic>> books) {
+    _existBooks.addAll(books);
+    notifyListeners();
+  }
+
+  void clearExistBooks() {
+    _existBooks.clear();
     notifyListeners();
   }
 }

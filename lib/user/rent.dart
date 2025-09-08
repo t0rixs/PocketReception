@@ -72,13 +72,9 @@ Future<Map<String, dynamic>?> fetchByIsbn(String rawIsbn) async {
   }
   isbn13 ??= isbn; // フォールバック
 
-  String thumb =
-      (vi['imageLinks']?['smallThumbnail'] ??
-              vi['imageLinks']?['thumbnail'] ??
-              '')
-          as String;
-  if (thumb.startsWith('http://'))
-    thumb = thumb.replaceFirst('http://', 'https://');
+  String thumb = proxiedUrl(vi['imageLinks']?['smallThumbnail'] ??
+      vi['imageLinks']?['thumbnail'] ??
+      '');
 
   return {
     'isbn13': isbn13,
@@ -321,10 +317,9 @@ class _CutoutPainter extends CustomPainter {
     );
 
     // 中央のスキャンライン（バーコードスキャナ風）
-    final scanLinePaint =
-        Paint()
-          ..strokeWidth = 2
-          ..color = const Color(0xFF4CAF50);
+    final scanLinePaint = Paint()
+      ..strokeWidth = 2
+      ..color = const Color(0xFF4CAF50);
     final margin = scanWidth * 0.05; // スキャン幅の5%のマージン
     c.drawLine(
       Offset(scanRect.left + margin, scanRect.center.dy),
@@ -353,7 +348,6 @@ class FinalRentScreen extends StatelessWidget {
           Column(
             children: [
               Text('${books.length}件の本が見つかりました'),
-
               Expanded(
                 child: ListView.builder(
                   itemBuilder: (context, index) {

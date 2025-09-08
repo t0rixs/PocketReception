@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:pocket_reception/main.dart';
 import 'package:pocket_reception/login.dart';
 
 @override
@@ -85,8 +84,8 @@ class _SignupScreenState extends State<SignupScreen> {
                       border: inputBorder,
                       filled: true,
                     ),
-                    validator:
-                        (v) => (v == null || v.isEmpty) ? '入力してください' : null,
+                    validator: (v) =>
+                        (v == null || v.isEmpty) ? '入力してください' : null,
                   ),
                 ),
                 const SizedBox(height: 28),

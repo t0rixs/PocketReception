@@ -49,17 +49,13 @@ class _LibraryHomeScreenState extends State<LibraryHomeScreen> {
               onDestinationSelected: (i) {
                 setState(() => selectedIndex = i);
                 final routes = [
-                  CollectionPage(),
-                  RentPage(),
-                  ReturnPage(),
-                  LostPage(),
-                  EntryPage()
+                  '/library/collection',
+                  '/library/rent',
+                  '/library/return',
+                  '/library/lost',
+                  '/library/entry'
                 ];
-                GoRoute(
-                  path: '/library/home',
-                  pageBuilder: (context, state) => buildTransitionPage(
-                      child: LibraryHomeScreen(initialTab: i)),
-                );
+                context.go(routes[i]);
               },
               destinations: const [
                 NavigationRailDestination(
@@ -81,20 +77,29 @@ class _LibraryHomeScreenState extends State<LibraryHomeScreen> {
                 NavigationRailDestination(
                     icon: Icon(Icons.book), label: Text('蔵書登録')),
               ],
-            )
+            ),
+            const VerticalDivider(thickness: 1, width: 1),
+            Expanded(
+              child: _buildSelectedPage(),
+            ),
           ],
         ));
   }
-}
 
-CustomTransitionPage<T> buildTransitionPage<T>({
-  required Widget child,
-}) {
-  return CustomTransitionPage<T>(
-    child: child,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      return child;
-    },
-    transitionDuration: const Duration(milliseconds: 0),
-  );
+  Widget _buildSelectedPage() {
+    switch (selectedIndex) {
+      case 0:
+        return const CollectionPage();
+      case 1:
+        return const RentPage();
+      case 2:
+        return const ReturnPage();
+      case 3:
+        return const LostPage();
+      case 4:
+        return EntryPage();
+      default:
+        return const CollectionPage();
+    }
+  }
 }

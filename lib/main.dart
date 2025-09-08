@@ -4,7 +4,6 @@ import 'package:pocket_reception/login.dart';
 import 'package:pocket_reception/user/home.dart';
 import 'package:pocket_reception/provider.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -44,21 +43,22 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+        debugShowCheckedModeBanner: false,
         home: FutureBuilder(
-      future: _isStaff(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasData) {
-          return snapshot.data!
-              ? const LibraryHomeScreen()
-              : const HomeScreen();
-        } else {
-          return const LoginScreen();
-        }
-      },
-    ));
+          future: _isStaff(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasData) {
+              return snapshot.data!
+                  ? const LibraryHomeScreen()
+                  : const HomeScreen();
+            } else {
+              return const LoginScreen();
+            }
+          },
+        ));
   }
 }
 
