@@ -76,19 +76,91 @@ Future<Map<String, dynamic>?> fetchByIsbn(String rawIsbn) async {
 }
 
 // バーコードスキャナー
-class BookScanner extends StatefulWidget {
-  const BookScanner({super.key});
+class LibraryBookScanner extends StatefulWidget {
+  const LibraryBookScanner({super.key});
   @override
-  State<BookScanner> createState() => _BookScannerState();
+  State<LibraryBookScanner> createState() => _LibraryBookScannerState();
 }
 
-class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
+class _LibraryBookScannerState extends State<LibraryBookScanner>
+    with WidgetsBindingObserver {
   MobileScannerController? _controller;
   static const double _cameraWidth = 300.0;
   static const double _cameraHeight = 200.0;
   static const double _scanWidth = 200.0;
   static const double _scanHeight = 80.0;
   bool _locked = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final books = context.watch<BookProvider>().willRentBooks;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('バーコードスキャン')),
+      body: Stack(
+        children: [
+          Column(
+            children: [
+              // カメラビュー
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: SizedBox(
+                    width: _cameraWidth,
+                    height: _cameraHeight,
+                    child: Stack(
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          height: double.infinity,
+                          child: MobileScanner(
+                            controller: _controller,
+                            fit: BoxFit.cover,
+                            onDetect: (capture) {
+                              final barcode = capture.barcodes.firstOrNull;
+                              if (barcode?.rawValue != null) {
+                                _handleBarcode(barcode!.rawValue!);
+                              }
+                            },
+                          ),
+                        ),
+                        IgnorePointer(
+                          child: CustomPaint(
+                            size: Size.infinite,
+                            painter: _ScannerOverlay(_scanWidth, _scanHeight),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // 情報表示
+              Text('${books.length}件の本が見つかりました'),
+
+              // 本リスト
+              Expanded(
+                child: ListView.builder(
+                  itemCount: books.length,
+                  itemBuilder: (context, index) => rentBookList(books[index]),
+                ),
+              ),
+            ],
+          ),
+
+          // 登録ボタン
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: TextButton(
+              onPressed: () => context.go('/lib/entry/final-entry'),
+              child: const Text('登録する'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -160,118 +232,6 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
       setState(() => _locked = false);
     }
   }
-
-  @override
-  Widget build(BuildContext context) {
-    final books = context.watch<BookProvider>().willRentBooks;
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('バーコードスキャン')),
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              // カメラビュー
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: SizedBox(
-                    width: _cameraWidth,
-                    height: _cameraHeight,
-                    child: Stack(
-                      children: [
-                        SizedBox(
-                          width: double.infinity,
-                          height: double.infinity,
-                          child: MobileScanner(
-                            controller: _controller,
-                            fit: BoxFit.cover,
-                            onDetect: (capture) {
-                              final barcode = capture.barcodes.firstOrNull;
-                              if (barcode?.rawValue != null) {
-                                _handleBarcode(barcode!.rawValue!);
-                              }
-                            },
-                          ),
-                        ),
-                        IgnorePointer(
-                          child: CustomPaint(
-                            size: Size.infinite,
-                            painter: _ScannerOverlay(_scanWidth, _scanHeight),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // 情報表示
-              Text('${books.length}件の本が見つかりました'),
-
-              // 本リスト
-              Expanded(
-                child: ListView.builder(
-                  itemCount: books.length,
-                  itemBuilder: (context, index) => rentBook(books[index]),
-                ),
-              ),
-            ],
-          ),
-
-          // 登録ボタン
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: TextButton(
-              onPressed: () => context.go('/lib/entry/final-entry'),
-              child: const Text('登録する'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// スキャナーオーバーレイ
-class _ScannerOverlay extends CustomPainter {
-  final double scanWidth;
-  final double scanHeight;
-
-  _ScannerOverlay(this.scanWidth, this.scanHeight);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scanRect = Rect.fromCenter(
-      center: Offset(size.width / 2, size.height / 2),
-      width: scanWidth,
-      height: scanHeight,
-    );
-
-    // 緑色の枠線
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(scanRect, const Radius.circular(8)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = const Color(0xFF4CAF50),
-    );
-
-    // スキャンライン
-    final margin = scanWidth * 0.05;
-    canvas.drawLine(
-      Offset(scanRect.left + margin, scanRect.center.dy),
-      Offset(scanRect.right - margin, scanRect.center.dy),
-      Paint()
-        ..strokeWidth = 2
-        ..color = const Color(0xFF4CAF50),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ScannerOverlay oldDelegate) =>
-      oldDelegate.scanWidth != scanWidth ||
-      oldDelegate.scanHeight != scanHeight;
 }
 
 // 最終登録画面
@@ -283,6 +243,69 @@ class FinalEntryPage extends StatefulWidget {
 
 class _FinalEntryPageState extends State<FinalEntryPage> {
   bool _isLoading = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final books =
+        Provider.of<BookProvider>(context, listen: false).willRentBooks;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('登録する')),
+      body: Stack(
+        children: [
+          Column(
+            children: [
+              Text('${books.length}件の本が見つかりました'),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: books.length,
+                  itemBuilder: (context, index) => rentBookList(books[index]),
+                ),
+              ),
+            ],
+          ),
+          if (_isLoading)
+            Container(
+              color: Colors.black54,
+              child: const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('登録中...',
+                        style: TextStyle(color: Colors.white, fontSize: 18)),
+                  ],
+                ),
+              ),
+            ),
+          if (!_isLoading)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: GestureDetector(
+                onTap: _entryBooks,
+                child: Container(
+                  margin: const EdgeInsets.all(16),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4CAF50),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    '最終登録',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _entryBooks() async {
     setState(() => _isLoading = true);
@@ -297,14 +320,7 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
 
       await Supabase.instance.client.from('book').insert(booksForDb);
       await _showCompletionDialog(books.length);
-      GoRoute(
-        path: '/lib',
-        builder: (context, state) {
-          return Scaffold(
-            body: libraryScreen(0, context),
-          );
-        },
-      );
+      context.go('/lib');
     } catch (e) {
       debugPrint('登録エラー: $e');
       ScaffoldMessenger.of(context).showSnackBar(
@@ -480,67 +496,45 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
       ),
     );
   }
+}
+
+// スキャナーオーバーレイ
+class _ScannerOverlay extends CustomPainter {
+  final double scanWidth;
+  final double scanHeight;
+
+  _ScannerOverlay(this.scanWidth, this.scanHeight);
 
   @override
-  Widget build(BuildContext context) {
-    final books =
-        Provider.of<BookProvider>(context, listen: false).willRentBooks;
+  void paint(Canvas canvas, Size size) {
+    final scanRect = Rect.fromCenter(
+      center: Offset(size.width / 2, size.height / 2),
+      width: scanWidth,
+      height: scanHeight,
+    );
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('登録する')),
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              Text('${books.length}件の本が見つかりました'),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: books.length,
-                  itemBuilder: (context, index) => rentBook(books[index]),
-                ),
-              ),
-            ],
-          ),
-          if (_isLoading)
-            Container(
-              color: Colors.black54,
-              child: const Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text('登録中...',
-                        style: TextStyle(color: Colors.white, fontSize: 18)),
-                  ],
-                ),
-              ),
-            ),
-          if (!_isLoading)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: GestureDetector(
-                onTap: _entryBooks,
-                child: Container(
-                  margin: const EdgeInsets.all(16),
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 12, horizontal: 24),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4CAF50),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    '最終登録',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    // 緑色の枠線
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(scanRect, const Radius.circular(8)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = const Color(0xFF4CAF50),
+    );
+
+    // スキャンライン
+    final margin = scanWidth * 0.05;
+    canvas.drawLine(
+      Offset(scanRect.left + margin, scanRect.center.dy),
+      Offset(scanRect.right - margin, scanRect.center.dy),
+      Paint()
+        ..strokeWidth = 2
+        ..color = const Color(0xFF4CAF50),
     );
   }
+
+  @override
+  bool shouldRepaint(_ScannerOverlay oldDelegate) =>
+      oldDelegate.scanWidth != scanWidth ||
+      oldDelegate.scanHeight != scanHeight;
 }

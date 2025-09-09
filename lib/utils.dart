@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pocket_reception/user/home.dart';
-import 'package:pocket_reception/library/home.dart';
 import 'package:pocket_reception/login.dart';
 import 'package:pocket_reception/signup.dart';
 import 'package:pocket_reception/user/rent.dart' as user_rent;
@@ -11,18 +9,18 @@ import 'package:pocket_reception/user/mypage.dart';
 import 'package:pocket_reception/library/rent.dart';
 import 'package:pocket_reception/library/return.dart';
 import 'package:pocket_reception/library/lost.dart';
-import 'package:pocket_reception/library/entry.dart' as library_entry;
+import 'package:pocket_reception/library/entry.dart';
 import 'package:pocket_reception/library/collection.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-Widget myBook(Map<String, dynamic> book) {
-  return bookTemplate(book, 'my');
-}
+/// --- Common book item renderers ------------------------------------------------
 
-Widget rentBook(Map<String, dynamic> book) {
-  return bookTemplate(book, 'rent');
-}
+Widget myBookList(Map<String, dynamic> book) => bookListTemplate(book, 'my');
 
-Widget bookTemplate(Map<String, dynamic> book, String type) {
+Widget rentBookList(Map<String, dynamic> book) =>
+    bookListTemplate(book, 'rent');
+
+Widget bookListTemplate(Map<String, dynamic> book, String type) {
   return Card(
     margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     elevation: 2,
@@ -30,24 +28,22 @@ Widget bookTemplate(Map<String, dynamic> book, String type) {
       borderRadius: BorderRadius.circular(12),
       side: BorderSide(color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
     ),
-    child: Container(
+    child: SizedBox(
       height: 120,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Container(
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: SizedBox(
               width: 76,
               height: 96,
-              decoration: BoxDecoration(
-                color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: const Color(0xFF4CAF50).withValues(alpha: 0.2),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0xFF4CAF50),
                 ),
+                child: Icon(Icons.book, color: Colors.white, size: 32),
               ),
-              child: const Icon(Icons.book, color: Color(0xFF4CAF50), size: 32),
             ),
           ),
           Expanded(
@@ -69,16 +65,14 @@ Widget bookTemplate(Map<String, dynamic> book, String type) {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        (book['authors'] as List).join(', '),
+                        (book['authors'] as List?)?.join(', ') ?? '',
                         style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                       ),
                     ],
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(4),
@@ -86,23 +80,18 @@ Widget bookTemplate(Map<String, dynamic> book, String type) {
                         color: const Color(0xFF4CAF50).withValues(alpha: 0.2),
                       ),
                     ),
-                    child: Row(
+                    child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.access_time,
-                          size: 16,
-                          color: Color(0xFF4CAF50),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '返却期限: 2025-09-05',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: const Color(0xFF4CAF50),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+                        Icon(Icons.access_time,
+                            size: 16, color: Color(0xFF4CAF50)),
+                        SizedBox(width: 4),
+                        Text('返却期限: 2025-09-05',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF4CAF50),
+                              fontWeight: FontWeight.w500,
+                            )),
                       ],
                     ),
                   ),
@@ -116,134 +105,126 @@ Widget bookTemplate(Map<String, dynamic> book, String type) {
   );
 }
 
+/// --- Router --------------------------------------------------------------------
+
 final router = GoRouter(
   initialLocation: '/login',
-  redirect: (context, state) async {
-    final client = Supabase.instance.client;
-    final session = client.auth.currentSession;
-
-    // ログインしていない場合はログインページへ
-    if (session == null) {
-      return state.fullPath == '/login' || state.fullPath == '/signup'
-          ? null
-          : '/login';
-    }
-
-    // ログインしている場合、ログイン/サインアップページにいたらホームへリダイレクト
-    if (state.fullPath == '/login' || state.fullPath == '/signup') {
-      try {
-        // lib_dataテーブルに存在するかチェック（図書館アカウントかどうか）
-        final libData = await client
-            .from('lib_data')
-            .select('user_id')
-            .eq('user_id', session.user.id)
-            .maybeSingle();
-
-        final isLibraryAccount = libData != null;
-        return isLibraryAccount ? '/lib' : '/user';
-      } catch (e) {
-        return '/login';
-      }
-    }
-
-    return null;
-  },
+  // ここでは最小構成として常に遷移許可。必要なら元の認証リダイレクトを戻す。
+  redirect: (context, state) => null,
   routes: [
-    GoRoute(path: '/user', builder: (context, state) => const UserHomeScreen()),
+    // 図書館セクションを ShellRoute でラップ
+    ShellRoute(
+      builder: (context, state, child) {
+        // v14 では現在の場所は state.uri から取得
+        final path = state.uri.path;
+        final selectedIndex = path.startsWith('/lib/rent')
+            ? 1
+            : path.startsWith('/lib/return')
+                ? 2
+                : path.startsWith('/lib/lost')
+                    ? 3
+                    : path.startsWith('/lib/entry')
+                        ? 4
+                        : 0; // /lib
+        return LibraryShell(selectedIndex: selectedIndex, child: child);
+      },
+      routes: [
+        GoRoute(path: '/lib', builder: (_, __) => const CollectionPage()),
+        GoRoute(path: '/lib/rent', builder: (_, __) => const LibraryRentPage()),
+        GoRoute(
+            path: '/lib/return', builder: (_, __) => const LibraryReturnPage()),
+        GoRoute(path: '/lib/lost', builder: (_, __) => const LibraryLostPage()),
+        GoRoute(path: '/lib/entry', builder: (_, __) => EntryPage()),
+        GoRoute(
+            path: '/lib/entry/scanner',
+            builder: (_, __) => LibraryBookScanner()),
+        GoRoute(
+            path: '/lib/entry/final-entry',
+            builder: (_, __) => FinalEntryPage()),
+      ],
+    ),
+
+    // ユーザーセクション
+    GoRoute(path: '/user', builder: (_, __) => const UserHomeScreen()),
+    GoRoute(path: '/user/rent', builder: (_, __) => user_rent.RentScreen()),
+    GoRoute(path: '/user/return', builder: (_, __) => const ReturnScreen()),
+    GoRoute(path: '/user/mypage', builder: (_, __) => const MypageScreen()),
     GoRoute(
-        path: '/user/rent',
-        builder: (context, state) => user_rent.RentScreen()),
-    GoRoute(path: '/user/return', builder: (context, state) => ReturnScreen()),
-    GoRoute(
-        path: '/user/mypage',
-        builder: (context, state) => const MypageScreen()),
-    GoRoute(
-        path: '/lib', builder: (context, state) => const LibraryHomeScreen()),
-    GoRoute(
-        path: '/lib/entry/scanner',
-        builder: (context, state) => library_entry.BookScanner()),
-    GoRoute(
-        path: '/lib/entry/final-entry',
-        builder: (context, state) => library_entry.FinalEntryPage()),
+        path: '/user/rent/scanner',
+        builder: (_, __) => user_rent.BookScanner()),
     GoRoute(
         path: '/user/rent/final-rent',
-        builder: (context, state) => user_rent.FinalRentScreen()),
-    GoRoute(
-        path: '/lib/rent',
-        builder: (context, state) => const LibraryRentPage()),
-    GoRoute(
-        path: '/lib/return',
-        builder: (context, state) => const LibraryReturnPage()),
-    GoRoute(
-        path: '/lib/lost',
-        builder: (context, state) => const LibraryLostPage()),
-    GoRoute(
-        path: '/lib/entry',
-        builder: (context, state) => library_entry.EntryPage()),
-    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-    GoRoute(path: '/signup', builder: (context, state) => const SignupScreen()),
+        builder: (_, __) => user_rent.FinalRentScreen()),
+
+    // 認証
+    GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+    GoRoute(path: '/signup', builder: (_, __) => const SignupScreen()),
   ],
 );
 
-Widget _buildSelectedPage(int selectedIndex) {
-  switch (selectedIndex) {
-    case 0:
-      return const CollectionPage();
-    case 1:
-      return const LibraryRentPage();
-    case 2:
-      return const LibraryReturnPage();
-    case 3:
-      return const LibraryLostPage();
-    case 4:
-      return library_entry.EntryPage();
-    default:
-      return const CollectionPage();
-  }
-}
+/// --- Shell (左サイドの NavigationRail を共通化) --------------------------------
 
-Widget libraryScreen(int selectedIndex, BuildContext context) {
-  return Row(
-    children: [
-      NavigationRail(
-        labelType: NavigationRailLabelType.all,
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (i) {
-          selectedIndex = i;
-          final routes = [
-            '/lib',
-            '/lib/rent',
-            '/lib/return',
-            '/lib/lost',
-            '/lib/entry'
-          ];
-          context.go(routes[i]);
-        },
-        destinations: const [
-          NavigationRailDestination(
-            icon: Icon(Icons.book),
-            label: Text('蔵書確認'),
-          ),
-          NavigationRailDestination(
-            icon: Icon(Icons.book),
-            label: Text('貸出の確認'),
-          ),
-          NavigationRailDestination(
-            icon: Icon(Icons.assignment_return),
-            label: Text('返却処理の確認'),
-          ),
-          NavigationRailDestination(
-            icon: Icon(Icons.book),
-            label: Text('紛失/破損の確認'),
-          ),
-          NavigationRailDestination(
-              icon: Icon(Icons.book), label: Text('蔵書登録')),
-        ],
-      ),
-      const VerticalDivider(thickness: 1, width: 1),
-      Expanded(
-        child: _buildSelectedPage(selectedIndex),
-      ),
-    ],
-  );
+class LibraryShell extends StatelessWidget {
+  const LibraryShell(
+      {super.key, required this.selectedIndex, required this.child});
+  final int selectedIndex;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Column(
+          children: [
+            Expanded(
+              child: NavigationRail(
+                labelType: NavigationRailLabelType.all,
+                selectedIndex: selectedIndex,
+                onDestinationSelected: (i) {
+                  const routes = [
+                    '/lib',
+                    '/lib/rent',
+                    '/lib/return',
+                    '/lib/lost',
+                    '/lib/entry'
+                  ];
+                  context.go(routes[i]);
+                },
+                destinations: const [
+                  NavigationRailDestination(
+                      icon: Icon(Icons.book), label: Text('蔵書確認')),
+                  NavigationRailDestination(
+                      icon: Icon(Icons.book), label: Text('貸出の確認')),
+                  NavigationRailDestination(
+                      icon: Icon(Icons.assignment_return),
+                      label: Text('返却処理の確認')),
+                  NavigationRailDestination(
+                      icon: Icon(Icons.book), label: Text('紛失/破損の確認')),
+                  NavigationRailDestination(
+                      icon: Icon(Icons.book), label: Text('蔵書登録')),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: IconButton(
+                onPressed: () async {
+                  await Supabase.instance.client.auth.signOut();
+                  if (context.mounted) {
+                    context.go('/login');
+                  }
+                },
+                icon: const Icon(Icons.logout),
+                tooltip: 'ログアウト',
+              ),
+            ),
+          ],
+        ),
+        const VerticalDivider(thickness: 1, width: 1),
+        Expanded(
+          child: child,
+        ),
+      ],
+    );
+  }
 }

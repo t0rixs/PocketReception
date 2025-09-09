@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pocket_reception/utils.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pocket_reception/library/collection.dart';
 
 class LibraryHomeScreen extends StatefulWidget {
   const LibraryHomeScreen({super.key, this.initialTab = 0});
@@ -33,6 +34,7 @@ class _LibraryHomeScreenState extends State<LibraryHomeScreen> {
             ),
           ],
         ),
-        body: libraryScreen(selectedIndex, context));
+        body: LibraryShell(
+            selectedIndex: selectedIndex, child: CollectionPage()));
   }
 }

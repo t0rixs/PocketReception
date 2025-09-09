@@ -185,11 +185,6 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
                                         .read<BookProvider>()
                                         .addWillRentBooks([info]);
                                   });
-                                } else {
-                                  debugPrint('isbn13: ${info['isbn13']}');
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('既に登録されています')),
-                                  );
                                 }
                               } catch (e) {
                                 debugPrint('error: $e');
@@ -222,7 +217,7 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
                 child: ListView.builder(
                   itemBuilder: (context, index) {
                     final book = books[index];
-                    return rentBook(book);
+                    return rentBookList(book);
                   },
                   itemCount: books.length,
                 ),
@@ -294,6 +289,9 @@ class FinalRentScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final bookProvider = Provider.of<BookProvider>(context, listen: false);
     final books = bookProvider.willRentBooks;
+    final availableLibrary =
+        Provider.of<UserProvider>(context, listen: false).availableLibrary;
+    final List<Map<String, dynamic>> errorbooks = [];
     return Scaffold(
       appBar: AppBar(title: Text('借りる')),
       body: Stack(
@@ -305,7 +303,7 @@ class FinalRentScreen extends StatelessWidget {
                 child: ListView.builder(
                   itemBuilder: (context, index) {
                     final book = books[index];
-                    return rentBook(book);
+                    return rentBookList(book);
                   },
                   itemCount: books.length,
                 ),
@@ -314,8 +312,109 @@ class FinalRentScreen extends StatelessWidget {
           ),
           Align(
             alignment: Alignment.bottomCenter,
-            child: TextButton(onPressed: () {}, child: const Text('借りる')),
+            child: TextButton(
+                onPressed: () async {
+                  final List<Map<String, dynamic>> registbooks = [];
+                  for (int i = 0; i < books.length; i++) {
+                    debugPrint('books[$i]: ${books[i]}');
+                    final rentbooks = await Supabase.instance.client
+                        .from('rent')
+                        .select('id')
+                        .eq('book_id', books[i]['id'])
+                        .eq('is_checked', false);
+                    if (rentbooks.isNotEmpty) {
+                      debugPrint('errorbooks: ${books[i]}');
+                      errorbooks.add(books[i]);
+                      continue;
+                    }
+                    registbooks.add({
+                      'book_id': books[i]['id'],
+                      'user_id': Supabase.instance.client.auth.currentUser?.id,
+                      //あとで調整可能にします
+                      'due_at': DateTime.now()
+                          .add(Duration(days: 14))
+                          .toIso8601String(),
+                    });
+                  }
+                  await rentBooks(registbooks, errorbooks, context);
+                },
+                child: const Text('借りる')),
           ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> rentBooks(List<Map<String, dynamic>> registbooks,
+      List<Map<String, dynamic>> errorbooks, BuildContext context) async {
+    final supabase = Supabase.instance.client;
+
+    try {
+      await supabase.from('rent').insert(registbooks);
+      completionDialog(context, registbooks.length, errorbooks).then((value) {
+        context.go('/user');
+      });
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('借りるエラー: ${e.toString()}')),
+      );
+    }
+  }
+
+  Future<void> completionDialog(BuildContext context, int count,
+      List<Map<String, dynamic>> errorbooks) async {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.check_circle, color: const Color(0xFF4CAF50), size: 28),
+            const SizedBox(width: 8),
+            const Text('借りる完了'),
+          ],
+        ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${count}冊の本の借りるが完了しました。',
+                  style: const TextStyle(fontSize: 16)),
+              Text('${errorbooks.length}冊の本の借りるが失敗しました。',
+                  style: const TextStyle(fontSize: 16)),
+              if (errorbooks.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 200,
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemBuilder: (context, index) {
+                      final book = errorbooks[index];
+                      return _errorBookList(book);
+                    },
+                    itemCount: errorbooks.length,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => context.pop(),
+            child: const Text('OK', style: TextStyle(color: Colors.grey)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _errorBookList(Map<String, dynamic> book) {
+    return Card(
+      child: Row(
+        children: [
+          Text(book['title']),
         ],
       ),
     );
