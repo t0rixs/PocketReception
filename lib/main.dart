@@ -7,6 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:pocket_reception/utils.dart';
 
+// reserved for potential bootstrap flags
+// bool _userBootstrapped = false;
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
@@ -32,9 +35,12 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final availableLibrary = Provider.of<UserProvider>(context, listen: false);
-    availableLibrary
-        .setAvailableLibrary('d1966d9a-f26d-4abc-b0f3-a2dffaf097f7');
+    // ensure this runs only once and does not subscribe to changes
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final up = Provider.of<UserProvider>(context, listen: false);
+      // will early-return inside provider if value is unchanged
+      up.setAvailableLibrary('d1966d9a-f26d-4abc-b0f3-a2dffaf097f7');
+    });
 
     return MaterialApp.router(
       routerConfig: router,

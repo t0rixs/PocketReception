@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/scheduler.dart';
 
 class UserProvider with ChangeNotifier {
   String _availableLibrary = '';
   String get availableLibrary => _availableLibrary;
   void setAvailableLibrary(String library) {
+    if (library == _availableLibrary) return;
     _availableLibrary = library;
     notifyListeners();
   }
@@ -39,6 +41,26 @@ class ExistedBookProvider with ChangeNotifier {
 }
 
 class BookTableProvider with ChangeNotifier {
+  void _safeNotify() {
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    // If we're in the middle of a frame build, defer the notification
+    if (phase == SchedulerPhase.persistentCallbacks ||
+        phase == SchedulerPhase.midFrameMicrotasks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!disposed) notifyListeners();
+      });
+    } else {
+      if (!disposed) notifyListeners();
+    }
+  }
+
+  bool disposed = false;
+  @override
+  void dispose() {
+    disposed = true;
+    super.dispose();
+  }
+
   // state
   List<Map<String, dynamic>> _books = [];
   List<Map<String, dynamic>> _filtered = [];
@@ -65,7 +87,7 @@ class BookTableProvider with ChangeNotifier {
   bool get hasLoadedOnce => _hasLoadedOnce;
   void setHasLoadedOnce(bool hasLoadedOnce) {
     _hasLoadedOnce = hasLoadedOnce;
-    notifyListeners();
+    _safeNotify();
   }
 
   List<String> get publishers {
@@ -149,46 +171,46 @@ class BookTableProvider with ChangeNotifier {
         cmp = av.toString().compareTo(bv.toString());
       return _asc ? cmp : -cmp;
     });
-    notifyListeners();
+    _safeNotify();
   }
 
   void setSortBy(String sortBy) {
     _sortBy = sortBy;
-    notifyListeners();
+    _safeNotify();
   }
 
   void setSortAscending(bool sortAscending) {
     _asc = sortAscending;
-    notifyListeners();
+    _safeNotify();
   }
 
   String? get publisher => _publisher;
   void setSelectedPublisher(String publisher) {
     _publisher = publisher;
-    notifyListeners();
+    _safeNotify();
   }
 
   String _searchQuery = '';
   String? get searchQuery => _searchQuery;
   void onSearchChanged(String query) {
     _searchQuery = query;
-    notifyListeners();
+    _safeNotify();
   }
 
   String? get status => _status;
   void setSelectedStatus(String status) {
     _status = status;
-    notifyListeners();
+    _safeNotify();
   }
 
   void onPublisherChanged(String? publisher) {
     _publisher = publisher;
-    notifyListeners();
+    _safeNotify();
   }
 
   void onStatusChanged(String? status) {
     _status = status;
-    notifyListeners();
+    _safeNotify();
   }
 
   void applyFilters() {
@@ -202,7 +224,7 @@ class BookTableProvider with ChangeNotifier {
   Future<void> _loadBooks() async {
     _loading = true;
     _error = null;
-    notifyListeners();
+    _safeNotify();
     try {
       final uid = Supabase.instance.client.auth.currentUser?.id;
       if (uid == null) throw Exception('not signed in');
@@ -219,7 +241,11 @@ class BookTableProvider with ChangeNotifier {
       _error = e.toString();
     } finally {
       _loading = false;
-      notifyListeners();
+      _safeNotify();
     }
+  }
+
+  void init() {
+    _loadBooks();
   }
 }

@@ -13,7 +13,6 @@ import 'package:pocket_reception/library/entry.dart';
 import 'package:pocket_reception/library/collection.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pocket_reception/provider.dart';
-import 'package:provider/provider.dart';
 
 /// --- Common book item renderers ------------------------------------------------
 
@@ -251,19 +250,6 @@ class TableColumnSpec {
   });
 }
 
-// 使い方例:
-// const columns = [
-//   TableColumnSpec(key: 'thumbnail', label: '表紙', width: 80, sortable: false),
-//   TableColumnSpec(key: 'title',     label: 'タイトル', width: 240),
-//   TableColumnSpec(key: 'authors',   label: '著者',   width: 200),
-//   TableColumnSpec(key: 'publisher', label: '出版社', width: 160),
-//   TableColumnSpec(key: 'published_at', label: '出版日', width: 120),
-//   TableColumnSpec(key: 'is_broke',  label: '状態',   width: 80, sortable: false),
-//   TableColumnSpec(key: 'created_at',label: '登録日', width: 140),
-// ];
-// ...
-// BookTable(columns: columns)
-
 class BookTable extends StatefulWidget {
   BookTable({super.key, required this.tableProperty, required this.table});
   final List<Map<String, dynamic>> tableProperty;
@@ -277,6 +263,10 @@ class BookTableState extends State<BookTable> {
   @override
   void initState() {
     super.initState();
+    // rentテーブルの場合はソートキーを調整
+    if (widget.table == 'rent') {
+      sortBy = 'created_at'; // rentテーブルのデフォルトソート
+    }
     // 初回ロード
     loadBooks(widget.table);
   }
@@ -294,12 +284,60 @@ class BookTableState extends State<BookTable> {
       if (currentUser == null) {
         throw Exception('ログインしていません');
       }
+      List<Map<String, dynamic>> response = [];
+      if (table == 'book') {
+        response = await Supabase.instance.client
+            .from('book')
+            .select()
+            .eq('owner_id', currentUser.id) // 現在の図書館の書籍のみ取得
+            .order('created_at', ascending: false);
+      } else if (table == 'rent') {
+        final raw = await Supabase.instance.client
+            .from('rent')
+            .select('''
+              id,
+              rent_at,
+              due_at,
+              returned_at,
+              is_checked,
+              user_id,
+              created_at,
+              book:book_id(
+                title,
+                authors,
+                publisher,
+                thumbnail,
+                owner_id,
+                isbn13,
+                isbn10,
+                published_at,
+                created_at
+              ),
+              user:user_id(name, email)
+            ''')
+            .eq('book.owner_id', currentUser.id)
+            .order('created_at', ascending: false);
 
-      final response = await Supabase.instance.client
-          .from(table)
-          .select()
-          .eq('owner_id', currentUser.id) // 現在の図書館の書籍のみ取得
-          .order('created_at', ascending: false);
+        // フラット化してテーブルキーに合わせる
+        response = List<Map<String, dynamic>>.from((raw as List).map((r) => {
+              'id': r['id'],
+              'thumbnail': r['book']?['thumbnail'],
+              'title': r['book']?['title'],
+              'authors': r['book']?['authors'],
+              'publisher': r['book']?['publisher'],
+              'isbn13': r['book']?['isbn13'],
+              'isbn10': r['book']?['isbn10'],
+              'published_at': r['book']?['published_at'],
+              // rent 固有
+              'rent_at': r['rent_at'],
+              'due_at': r['due_at'],
+              'returned_at': r['returned_at'],
+              'is_checked': r['is_checked'] == true,
+              'user_id': r['user_id'],
+              'user_name': r['user']?['name'],
+              'created_at': r['created_at'],
+            }));
+      }
 
       setState(() {
         books = List<Map<String, dynamic>>.from(response);
@@ -330,8 +368,8 @@ class BookTableState extends State<BookTable> {
 
   void updatePublishersList() {
     final publisherSet = <String>{};
-    for (final book in books) {
-      final publisher = book['publisher'] as String?;
+    for (final b in books) {
+      final publisher = b['publisher'] as String?;
       if (publisher != null && publisher.isNotEmpty) {
         publisherSet.add(publisher);
       }
@@ -343,31 +381,37 @@ class BookTableState extends State<BookTable> {
     filteredBooks = books.where((book) {
       // 検索クエリでフィルタ
       if (searchQuery.isNotEmpty) {
-        final title = (book['title'] as String? ?? '').toLowerCase();
+        final q = searchQuery.toLowerCase();
+        final title = (book['title'] ?? '').toString().toLowerCase();
         final authors =
-            ((book['authors'] as List?)?.join(', ') ?? '').toLowerCase();
-        final isbn = (book['isbn13'] as String? ?? '').toLowerCase();
-        final query = searchQuery.toLowerCase();
+            (book['authors'] as List?)?.join(', ').toLowerCase() ?? '';
+        final isbn = (book['isbn13'] ?? '').toString().toLowerCase();
+        final user = (book['user_name'] ?? '').toString().toLowerCase();
 
-        if (!title.contains(query) &&
-            !authors.contains(query) &&
-            !isbn.contains(query)) {
+        if (!title.contains(q) &&
+            !authors.contains(q) &&
+            !isbn.contains(q) &&
+            !user.contains(q)) {
           return false;
         }
       }
 
       // 出版社でフィルタ
       if (selectedPublisher != null) {
-        if (book['publisher'] != selectedPublisher) {
-          return false;
-        }
+        if (book['publisher'] != selectedPublisher) return false;
       }
 
       // 状態でフィルタ
       if (selectedStatus != null) {
-        final isBroke = book['is_broke'] == true;
-        if (selectedStatus == '正常' && isBroke) return false;
-        if (selectedStatus == '破損' && !isBroke) return false;
+        if (widget.table == 'rent') {
+          final isChecked = book['is_checked'] == true;
+          if (selectedStatus == '返却済み' && !isChecked) return false;
+          if (selectedStatus == '貸出中' && isChecked) return false;
+        } else {
+          final isBroke = book['is_broke'] == true;
+          if (selectedStatus == '正常' && isBroke) return false;
+          if (selectedStatus == '破損' && !isBroke) return false;
+        }
       }
 
       return true;
@@ -375,8 +419,39 @@ class BookTableState extends State<BookTable> {
 
     // ソート
     filteredBooks.sort((a, b) {
-      dynamic aValue = a[sortBy];
-      dynamic bValue = b[sortBy];
+      dynamic aValue;
+      dynamic bValue;
+
+      if (widget.table == 'rent') {
+        switch (sortBy) {
+          case 'title':
+          case 'authors':
+          case 'publisher':
+          case 'rent_at':
+          case 'due_at':
+          case 'returned_at':
+          case 'created_at':
+          case 'user_name':
+          case 'is_checked':
+            aValue = a[sortBy];
+            bValue = b[sortBy];
+            break;
+          case 'book_id': // 互換: 書籍名表示用
+            aValue = a['title'];
+            bValue = b['title'];
+            break;
+          case 'user_id': // 互換: ユーザー名優先
+            aValue = a['user_name'] ?? a['user_id'];
+            bValue = b['user_name'] ?? b['user_id'];
+            break;
+          default:
+            aValue = a[sortBy];
+            bValue = b[sortBy];
+        }
+      } else {
+        aValue = a[sortBy];
+        bValue = b[sortBy];
+      }
 
       if (aValue == null && bValue == null) return 0;
       if (aValue == null) return sortAscending ? -1 : 1;
@@ -564,6 +639,79 @@ class BookTableState extends State<BookTable> {
       );
     }
 
+    if (key == 'rent_at' || key == 'due_at' || key == 'returned_at') {
+      final v = book[key];
+      return Container(
+        width: width,
+        padding: const EdgeInsets.all(8),
+        child: Text(
+          v != null ? v.toString().split('T').first : '',
+          style: const TextStyle(fontSize: 12),
+        ),
+      );
+    }
+
+    if (key == 'book_id') {
+      final title = Supabase.instance.client
+          .from('book')
+          .select('title')
+          .eq('id', book['book_id'])
+          .toString();
+
+      return Container(
+        width: width,
+        padding: const EdgeInsets.all(8),
+        child: Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+
+    if (key == 'user_id') {
+      final userName = Supabase.instance.client
+          .from('user_data')
+          .select('user_name')
+          .eq('id', book['user_id'])
+          .toString();
+
+      return Container(
+        width: width,
+        padding: const EdgeInsets.all(8),
+        child: Text(
+          userName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+
+    if (key == 'is_checked') {
+      final isChecked = book['is_checked'] == true;
+      return Container(
+        width: width,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: isChecked ? const Color(0xFF4CAF50) : Colors.orange,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            isChecked ? '返却済み' : '貸出中',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+            ),
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    }
+
     if (key == 'thumbnail') {
       final thumb = book['thumbnail'];
       return Container(
@@ -622,16 +770,22 @@ class BookTableState extends State<BookTable> {
 
 Future<void> showBookDetails(
     Map<String, dynamic> book, BuildContext context) async {
+  // rent（フラット化済み）は rent_at を持つ
+  final bool isRentRow = book.containsKey('rent_at');
+  final Map<String, dynamic> bookData =
+      isRentRow ? book : (book['book'] ?? book);
+  final thumbnail = bookData['thumbnail'];
+
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(book['title'] ?? '不明なタイトル'),
+      title: Text(bookData['title'] ?? '不明なタイトル'),
       content: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (book['thumbnail'] != null) ...[
+            if (thumbnail != null) ...[
               Center(
                 child: Container(
                   constraints: const BoxConstraints(
@@ -645,7 +799,7 @@ Future<void> showBookDetails(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: Image.network(
-                      proxiedUrl(book['thumbnail']),
+                      proxiedUrl(thumbnail),
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) {
                         return Container(
@@ -661,16 +815,31 @@ Future<void> showBookDetails(
               ),
               const SizedBox(height: 16),
             ],
-            buildDetailRow('ISBN13', book['isbn13']),
-            buildDetailRow('ISBN10', book['isbn10']),
-            buildDetailRow('著者', (book['authors'] as List?)?.join(', ')),
-            buildDetailRow('出版社', book['publisher']),
-            buildDetailRow('出版日', book['published_at']),
-            buildDetailRow('登録日', book['created_at']),
-            buildDetailRow(
-              '状態',
-              book['is_broke'] == true ? '破損' : '正常',
-            ),
+            buildDetailRow('ISBN13', bookData['isbn13']),
+            buildDetailRow('ISBN10', bookData['isbn10']),
+            buildDetailRow('著者', (bookData['authors'] as List?)?.join(', ')),
+            buildDetailRow('出版社', bookData['publisher']),
+            buildDetailRow('出版日', bookData['published_at']),
+            buildDetailRow('登録日', bookData['created_at']),
+            if (isRentRow) ...[
+              const SizedBox(height: 8),
+              const Text('貸出情報',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 8),
+              buildDetailRow(
+                  '借りた人', (book['user_name'] ?? book['user_id'])?.toString()),
+              buildDetailRow(
+                  '貸出日', book['rent_at']?.toString().split('T').first),
+              buildDetailRow(
+                  '返却予定日', book['due_at']?.toString().split('T').first),
+              if (book['returned_at'] != null)
+                buildDetailRow(
+                    '返却日', book['returned_at'].toString().split('T').first),
+              buildDetailRow(
+                  '返却状態', book['is_checked'] == true ? '返却済み' : '貸出中'),
+            ] else ...[
+              buildDetailRow('状態', bookData['is_broke'] == true ? '破損' : '正常'),
+            ]
           ],
         ),
       ),
@@ -710,7 +879,7 @@ Widget buildDetailRow(String label, String? value) {
   );
 }
 
-Widget buildFilterPanel(BookTableProvider p) {
+Widget buildFilterPanel(BookTableProvider p, {String table = 'book'}) {
   return Container(
     padding: const EdgeInsets.all(16.0),
     decoration: BoxDecoration(
@@ -765,20 +934,35 @@ Widget buildFilterPanel(BookTableProvider p) {
                 child: DropdownButton<String>(
                   hint: const Text('状態'),
                   value: p.status,
-                  items: const [
-                    DropdownMenuItem<String>(
-                      value: null,
-                      child: Text('すべての状態'),
-                    ),
-                    DropdownMenuItem<String>(
-                      value: '正常',
-                      child: Text('正常'),
-                    ),
-                    DropdownMenuItem<String>(
-                      value: '破損',
-                      child: Text('破損'),
-                    ),
-                  ],
+                  items: table == 'rent'
+                      ? const [
+                          DropdownMenuItem<String>(
+                            value: null,
+                            child: Text('すべての状態'),
+                          ),
+                          DropdownMenuItem<String>(
+                            value: '貸出中',
+                            child: Text('貸出中'),
+                          ),
+                          DropdownMenuItem<String>(
+                            value: '返却済み',
+                            child: Text('返却済み'),
+                          ),
+                        ]
+                      : const [
+                          DropdownMenuItem<String>(
+                            value: null,
+                            child: Text('すべての状態'),
+                          ),
+                          DropdownMenuItem<String>(
+                            value: '正常',
+                            child: Text('正常'),
+                          ),
+                          DropdownMenuItem<String>(
+                            value: '破損',
+                            child: Text('破損'),
+                          ),
+                        ],
                   onChanged: p.onStatusChanged,
                 ),
               ),
@@ -806,7 +990,8 @@ Widget buildFilterPanel(BookTableProvider p) {
 }
 
 Widget buildStatsPanel(
-    BookTableProvider p, List<Map<String, dynamic>> tableProperty) {
+    BookTableProvider p, List<Map<String, dynamic>> tableProperty,
+    {String table = 'book'}) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
     decoration: BoxDecoration(
@@ -818,7 +1003,9 @@ Widget buildStatsPanel(
         Icon(Icons.library_books, color: const Color(0xFF4CAF50)),
         const SizedBox(width: 8),
         Text(
-          '総蔵書数: ${p.books.length}冊',
+          table == 'rent'
+              ? '総貸出数: ${p.books.length}冊'
+              : '総蔵書数: ${p.books.length}冊',
           style: const TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
@@ -834,15 +1021,27 @@ Widget buildStatsPanel(
           ),
         ),
         const Spacer(),
-        Text(
-          '正常: ${p.filteredBooks.where((b) => b['is_broke'] != true).length}冊',
-          style: const TextStyle(fontSize: 12, color: Color(0xFF4CAF50)),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          '破損: ${p.filteredBooks.where((b) => b['is_broke'] == true).length}冊',
-          style: const TextStyle(fontSize: 12, color: Colors.orange),
-        ),
+        if (table == 'rent') ...[
+          Text(
+            '貸出中: ${p.filteredBooks.where((b) => b['is_checked'] != true).length}冊',
+            style: const TextStyle(fontSize: 12, color: Colors.orange),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            '返却済み: ${p.filteredBooks.where((b) => b['is_checked'] == true).length}冊',
+            style: const TextStyle(fontSize: 12, color: Color(0xFF4CAF50)),
+          ),
+        ] else ...[
+          Text(
+            '正常: ${p.filteredBooks.where((b) => b['is_broke'] != true).length}冊',
+            style: const TextStyle(fontSize: 12, color: Color(0xFF4CAF50)),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            '破損: ${p.filteredBooks.where((b) => b['is_broke'] == true).length}冊',
+            style: const TextStyle(fontSize: 12, color: Colors.orange),
+          ),
+        ],
       ],
     ),
   );

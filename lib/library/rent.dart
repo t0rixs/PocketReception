@@ -28,7 +28,7 @@ class LibraryRentPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('蔵書一覧'),
+        title: const Text('貸出履歴'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -38,8 +38,8 @@ class LibraryRentPage extends StatelessWidget {
       ),
       body: Column(
         children: [
-          buildFilterPanel(p),
-          buildStatsPanel(p, tableProperty),
+          buildFilterPanel(p, table: 'rent'),
+          buildStatsPanel(p, tableProperty, table: 'rent'),
           Expanded(
             child: buildContent(context, p, tableProperty, 'rent'),
           ),
