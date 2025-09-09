@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
 import 'package:pocket_reception/user/home.dart';
 import 'package:pocket_reception/provider.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:pocket_reception/utils.dart';
+import 'package:go_router/go_router.dart';
 
 class RentScreen extends StatelessWidget {
   @override
@@ -16,10 +17,7 @@ class RentScreen extends StatelessWidget {
       body: Center(
         child: GestureDetector(
           onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const BookScanner()),
-            );
+            context.go('/user/rent/scanner');
           },
           child: const Text('スキャナを起動'),
         ),
@@ -39,57 +37,14 @@ class BookScanner extends StatefulWidget {
   State<BookScanner> createState() => _BookScannerState();
 }
 
-Future<Map<String, dynamic>?> fetchByIsbn(String rawIsbn) async {
-  final isbn = rawIsbn.replaceAll(RegExp(r'\D'), '');
-  final uri = Uri.https('www.googleapis.com', '/books/v1/volumes', {
-    'q': 'isbn:$isbn',
-    'maxResults': '1',
-    'printType': 'books',
-    'projection': 'lite',
-    // 'key': 'YOUR_API_KEY', // 匿名試験なら外す
-  });
-
-  final r = await http.get(uri);
-  if (r.statusCode != 200) {
-    debugPrint('BooksAPI error: ${r.statusCode} ${r.body}');
-    return null;
-  }
-
-  final m = json.decode(r.body) as Map<String, dynamic>;
-  final items = (m['items'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
-  if (items.isEmpty) return null;
-
-  final item = items.first;
-  final vi = (item['volumeInfo'] as Map).cast<String, dynamic>();
-
-  String? isbn13, isbn10;
-  for (final e
-      in (vi['industryIdentifiers'] as List?)?.cast<Map>() ?? const []) {
-    final t = e['type'] as String?;
-    final id = e['identifier'] as String?;
-    if (t == 'ISBN_13') isbn13 = id;
-    if (t == 'ISBN_10') isbn10 = id;
-  }
-  isbn13 ??= isbn; // フォールバック
-
-  String thumb = proxiedUrl(vi['imageLinks']?['smallThumbnail'] ??
-      vi['imageLinks']?['thumbnail'] ??
-      '');
-
-  return {
-    'isbn13': isbn13,
-    'isbn10': isbn10,
-    'title': vi['title'] ?? '',
-    'authors': List<String>.from(vi['authors'] ?? const []),
-    'publisher': vi['publisher'],
-    'publishedDate': vi['publishedDate'],
-    'thumbnail': thumb,
-    'infoLink': vi['infoLink'],
-    'previewLink': vi['previewLink'],
-    'googleId': item['id'],
-    'selfLink': item['selfLink'],
-    'volumeInfo': vi, // 生データも保持したい場合
-  };
+Future<Map<String, dynamic>?> serchBook(String rawIsbn, String libId) async {
+  final supabase = Supabase.instance.client;
+  final response = await supabase
+      .from('book')
+      .select()
+      .eq('isbn13', rawIsbn)
+      .eq('owner_id', libId);
+  return response.firstOrNull;
 }
 
 class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
@@ -202,8 +157,11 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
                                   (digits.length != 13 && digits.length != 10))
                                 return;
                               try {
+                                final libId = Provider.of<UserProvider>(context,
+                                        listen: false)
+                                    .availableLibrary;
                                 final Map<String, dynamic>? info =
-                                    await fetchByIsbn(digits);
+                                    await serchBook(digits, libId);
                                 setState(() {
                                   _locked = true;
                                 });
@@ -264,7 +222,7 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
                 child: ListView.builder(
                   itemBuilder: (context, index) {
                     final book = books[index];
-                    return bookItem(book);
+                    return rentBook(book);
                   },
                   itemCount: books.length,
                 ),
@@ -275,12 +233,7 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
             alignment: Alignment.bottomCenter,
             child: TextButton(
               onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const FinalRentScreen(),
-                  ),
-                );
+                context.go('/user/rent/final-rent');
               },
               child: const Text('借りる'),
             ),
@@ -352,7 +305,7 @@ class FinalRentScreen extends StatelessWidget {
                 child: ListView.builder(
                   itemBuilder: (context, index) {
                     final book = books[index];
-                    return bookItem(book);
+                    return rentBook(book);
                   },
                   itemCount: books.length,
                 ),

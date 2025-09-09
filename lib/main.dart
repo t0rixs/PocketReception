@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:pocket_reception/login.dart';
-import 'package:pocket_reception/user/home.dart';
 import 'package:pocket_reception/provider.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
-import 'package:pocket_reception/library/home.dart';
+import 'package:pocket_reception/utils.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +19,7 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (context) => UserProvider()),
         ChangeNotifierProvider(create: (context) => BookProvider()),
+        ChangeNotifierProvider(create: (context) => ExistedBookProvider()),
       ],
       child: const MyApp(),
     ),
@@ -29,36 +28,18 @@ void main() async {
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
-  Future<bool> _isStaff() async {
-    final user = Supabase.instance.client;
-    final isStaff = await user
-        .from('user_data')
-        .select('is_staff')
-        .eq('user_id', user.auth.currentUser!.id)
-        .maybeSingle()
-        .then((value) => value?['is_staff'] == true);
-    return isStaff;
-  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: FutureBuilder(
-          future: _isStaff(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasData) {
-              return snapshot.data!
-                  ? const LibraryHomeScreen()
-                  : const HomeScreen();
-            } else {
-              return const LoginScreen();
-            }
-          },
-        ));
+    final availableLibrary = Provider.of<UserProvider>(context, listen: false);
+    availableLibrary
+        .setAvailableLibrary('d1966d9a-f26d-4abc-b0f3-a2dffaf097f7');
+
+    return MaterialApp.router(
+      routerConfig: router,
+      debugShowCheckedModeBanner: false,
+      title: 'ポケットレセプション',
+    );
   }
 }
 

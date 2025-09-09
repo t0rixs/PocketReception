@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'package:pocket_reception/user/home.dart';
 import 'package:pocket_reception/provider.dart';
 import 'package:provider/provider.dart';
-import 'package:pocket_reception/library/collection.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:pocket_reception/user/rent.dart';
+import 'package:pocket_reception/utils.dart';
+import 'package:go_router/go_router.dart';
 
 // エントリーポイント
 class EntryPage extends StatelessWidget {
@@ -18,10 +17,7 @@ class EntryPage extends StatelessWidget {
       backgroundColor: Colors.white,
       body: Center(
         child: GestureDetector(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const BookScanner()),
-          ),
+          onTap: () => context.go('/lib/entry/scanner'),
           child: const Text('スキャナを起動'),
         ),
       ),
@@ -65,10 +61,12 @@ Future<Map<String, dynamic>?> fetchByIsbn(String rawIsbn) async {
   if (thumb.startsWith('http://')) {
     thumb = thumb.replaceFirst('http://', 'https://');
   }
+  final ownerId = Supabase.instance.client.auth.currentUser?.id;
 
   return {
     'isbn13': isbn13,
     'isbn10': isbn10,
+    'owner_id': ownerId,
     'title': vi['title'] ?? '',
     'authors': List<String>.from(vi['authors'] ?? []),
     'publisher': vi['publisher'],
@@ -215,7 +213,7 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
               Expanded(
                 child: ListView.builder(
                   itemCount: books.length,
-                  itemBuilder: (context, index) => bookItem(books[index]),
+                  itemBuilder: (context, index) => rentBook(books[index]),
                 ),
               ),
             ],
@@ -225,10 +223,7 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
           Align(
             alignment: Alignment.bottomCenter,
             child: TextButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const FinalEntryPage()),
-              ),
+              onPressed: () => context.go('/lib/entry/final-entry'),
               child: const Text('登録する'),
             ),
           ),
@@ -289,27 +284,27 @@ class FinalEntryPage extends StatefulWidget {
 class _FinalEntryPageState extends State<FinalEntryPage> {
   bool _isLoading = false;
 
-  Future<void> _registerBooks() async {
+  Future<void> _entryBooks() async {
     setState(() => _isLoading = true);
 
     try {
       final books =
           Provider.of<BookProvider>(context, listen: false).willRentBooks;
 
-      // 重複チェック
-      final duplicates = await _checkDuplicates(books);
-
-      if (duplicates.isNotEmpty) {
-        setState(() => _isLoading = false);
-        final shouldProceed = await _showDuplicateDialog(duplicates, books);
-        if (shouldProceed != true) return;
-        setState(() => _isLoading = true);
-      }
-
       // 通常登録
-      await _insertBooks(books);
+      final booksForDb = books.map((book) => _formatBookForDb(book)).toList();
+      debugPrint('登録する本: ${booksForDb}');
+
+      await Supabase.instance.client.from('book').insert(booksForDb);
       await _showCompletionDialog(books.length);
-      _navigateToCollection();
+      GoRoute(
+        path: '/lib',
+        builder: (context, state) {
+          return Scaffold(
+            body: libraryScreen(0, context),
+          );
+        },
+      );
     } catch (e) {
       debugPrint('登録エラー: $e');
       ScaffoldMessenger.of(context).showSnackBar(
@@ -318,31 +313,6 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
     } finally {
       setState(() => _isLoading = false);
     }
-  }
-
-  Future<List<Map<String, dynamic>>> _checkDuplicates(
-      List<Map<String, dynamic>> books) async {
-    final duplicates = <Map<String, dynamic>>[];
-
-    for (final book in books) {
-      try {
-        final response = await Supabase.instance.client
-            .from('book')
-            .select()
-            .or('isbn13.eq.${book['isbn13']},title.eq.${book['title']}');
-
-        if (response.isNotEmpty) {
-          duplicates.add({
-            'new_book': book,
-            'existing_records': response,
-          });
-        }
-      } catch (e) {
-        debugPrint('重複チェックエラー: $e');
-      }
-    }
-
-    return duplicates;
   }
 
   Future<bool?> _showDuplicateDialog(List<Map<String, dynamic>> duplicates,
@@ -386,24 +356,14 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => context.pop(),
             child: const Text('キャンセル', style: TextStyle(color: Colors.grey)),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context, false);
-              _replaceBooks(duplicates, books);
-            },
-            child:
-                const Text('重複を更新して登録', style: TextStyle(color: Colors.orange)),
           ),
           ElevatedButton(
             onPressed: () async {
-              Navigator.pop(context, false);
+              context.pop();
               final uniqueBooks = _filterUniqueBooks(books, duplicates);
-              await _upsertAllBooks(uniqueBooks);
-              await _showCompletionDialog(uniqueBooks.length);
-              _navigateToCollection();
+              Supabase.instance.client.from('book').insert(uniqueBooks);
             },
             style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF4CAF50)),
@@ -417,107 +377,19 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
 
   List<Map<String, dynamic>> _filterUniqueBooks(
       List<Map<String, dynamic>> books, List<Map<String, dynamic>> duplicates) {
+    final currentUser = Supabase.instance.client.auth.currentUser;
     return books.where((book) {
-      return !duplicates.any((duplicate) =>
-          (duplicate['new_book'] as Map<String, dynamic>)['isbn13'] ==
-          book['isbn13']);
+      return !duplicates.any((duplicate) {
+        final duplicateBook = duplicate['new_book'] as Map<String, dynamic>;
+        return duplicateBook['isbn13'] == book['isbn13'] &&
+            (duplicateBook['owner_id'] ?? currentUser?.id) ==
+                (book['owner_id'] ?? currentUser?.id);
+      });
     }).toList();
   }
 
-  Future<void> _replaceBooks(
-    List<Map<String, dynamic>> duplicates,
-    List<Map<String, dynamic>> books,
-  ) async {
-    setState(() => _isLoading = true);
-    try {
-      // 1) 既存IDを収集（nullセーフに）
-      final ids = <dynamic>[];
-      for (final d in duplicates) {
-        final recs = (d['existing_records'] as List).cast<Map>();
-        for (final rec in recs) {
-          final id = rec['id'];
-          if (id != null) {
-            ids.add(id);
-          }
-        }
-      }
-
-      // 2) 既存レコードをまとめて更新（created_atを現在時刻に、is_brokeをfalse）
-      if (ids.isNotEmpty) {
-        await Supabase.instance.client.from('book').update({
-          'is_broke': false,
-          'created_at': DateTime.now().toIso8601String(),
-        }).inFilter('id', ids);
-      }
-
-      // 3) 新規本があるなら upsert（isbn13 一意前提）
-      final vi = (books.first['volumeInfo'] as Map).cast<String, dynamic>();
-      if (books.isNotEmpty) {
-        String thumb = proxiedUrl(vi['imageLinks']?['smallThumbnail'] ??
-            vi['imageLinks']?['thumbnail'] ??
-            '');
-
-        final rows = books
-            .map((b) => {
-                  'isbn13': b['isbn13'],
-                  'isbn10': b['isbn10'],
-                  'title': b['title'],
-                  'authors': (b['authors'] as List?)?.cast<String>(),
-                  'publisher': b['publisher'],
-                  'published_at': _formatDateForDb(b['published_at']),
-                  'thumbnail': b['thumbnail'],
-                  'is_broke': false,
-                })
-            .where((row) => row['isbn13'] != null) // isbn13がnullでないもののみ
-            .toList();
-
-        if (rows.isNotEmpty) {
-          await Supabase.instance.client
-              .from('book')
-              .upsert(rows, onConflict: 'isbn13');
-        }
-      }
-
-      await _showCompletionDialog(books.length);
-      _navigateToCollection();
-    } catch (e) {
-      debugPrint('重複更新エラー: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('更新エラー: $e')),
-      );
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _insertBooks(List<Map<String, dynamic>> books) async {
-    for (final book in books) {
-      final row = _formatBookForDb(book);
-
-      final exists = await Supabase.instance.client
-          .from('book')
-          .select('*')
-          .eq('isbn13', book['isbn13'])
-          .maybeSingle();
-
-      if (exists == null) {
-        try {
-          await Supabase.instance.client.from('book').insert(row);
-        } catch (e) {
-          debugPrint('挿入エラー: $e');
-        }
-      }
-    }
-  }
-
-  Future<void> _upsertAllBooks(List<Map<String, dynamic>> books) async {
-    for (final book in books) {
-      final row = _formatBookForDb(book);
-      await Supabase.instance.client.from('book').upsert(row);
-    }
-  }
-
   Map<String, dynamic> _formatBookForDb(Map<String, dynamic> book) {
+    final currentUser = Supabase.instance.client.auth.currentUser;
     return {
       'isbn13': book['isbn13'] as String,
       'isbn10': book['isbn10'] as String?,
@@ -526,6 +398,7 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
       'publisher': book['publisher'] as String?,
       'published_at': _formatDateForDb(book['published_at']),
       'thumbnail': book['thumbnail'] as String?,
+      'owner_id': currentUser?.id,
     };
   }
 
@@ -594,7 +467,7 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
         ),
         actions: [
           ElevatedButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => context.pop(),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF4CAF50),
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -605,13 +478,6 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
           ),
         ],
       ),
-    );
-  }
-
-  void _navigateToCollection() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const CollectionPage()),
     );
   }
 
@@ -630,7 +496,7 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
               Expanded(
                 child: ListView.builder(
                   itemCount: books.length,
-                  itemBuilder: (context, index) => bookItem(books[index]),
+                  itemBuilder: (context, index) => rentBook(books[index]),
                 ),
               ),
             ],
@@ -654,7 +520,7 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
             Align(
               alignment: Alignment.bottomCenter,
               child: GestureDetector(
-                onTap: _registerBooks,
+                onTap: _entryBooks,
                 child: Container(
                   margin: const EdgeInsets.all(16),
                   padding:

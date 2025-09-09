@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:pocket_reception/login.dart';
+import 'package:go_router/go_router.dart';
 
 @override
 class SignupScreen extends StatefulWidget {
@@ -57,6 +57,21 @@ class _SignupScreenState extends State<SignupScreen> {
             key: _formKey,
             child: Column(
               children: [
+                _inputbox(
+                  label: 'ユーザーネーム',
+                  field: TextFormField(
+                    controller: _nameCtrl,
+                    decoration: InputDecoration(
+                      hintText: 'ユーザーネーム',
+                      border: inputBorder,
+                      filled: true,
+                    ),
+                    validator: (v) {
+                      if (v == null || v.isEmpty) return '入力してください';
+                      return null;
+                    },
+                  ),
+                ),
                 _inputbox(
                   label: 'メールアドレス',
                   field: TextFormField(
@@ -132,15 +147,13 @@ class _SignupScreenState extends State<SignupScreen> {
       final u = Supabase.instance.client.auth.currentUser;
       await Supabase.instance.client.from('user_data').insert({
         'user_id': u!.id,
+        'user_name': _nameCtrl.text,
         'mail_address': u.email,
       });
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('登録が完了しました')));
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
+      context.go('/login');
     } else {
       ScaffoldMessenger.of(
         context,
@@ -149,9 +162,6 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   void onLogin() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
+    context.go('/login');
   }
 }

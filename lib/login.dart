@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:pocket_reception/signup.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:pocket_reception/user/home.dart';
-import 'package:pocket_reception/library/home.dart';
+import 'package:go_router/go_router.dart';
 
 @override
 class LoginScreen extends StatefulWidget {
@@ -17,6 +15,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final _mailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -63,8 +63,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       border: inputBorder,
                       filled: true,
                     ),
-                    validator:
-                        (v) => (v == null || v.isEmpty) ? '入力してください' : null,
+                    validator: (v) =>
+                        (v == null || v.isEmpty) ? '入力してください' : null,
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -74,10 +74,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     SizedBox(
                       width: 200,
                       child: FilledButton(
-                        onPressed: login, //ログインしてホーム画面に移行させる(ログインできなかったときの処理も)
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 14),
-                          child: Text('ログイン'),
+                        onPressed: _isLoading ? null : _handleLogin,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                        Colors.white),
+                                  ),
+                                )
+                              : const Text('ログイン'),
                         ),
                       ),
                     ),
@@ -102,45 +112,68 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> login() async {
-    final res = Supabase.instance.client;
-    await res.auth.signInWithPassword(
-      email: _mailCtrl.text,
-      password: _passCtrl.text,
-    );
-    final rows =
-        await Supabase.instance.client
-            .from('user_data')
-            .select('is_staff')
-            .eq('user_id', res.auth.currentUser!.id)
-            .maybeSingle();
+  Future<void> _handleLogin() async {
+    // フォームバリデーション
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
-    final isStaff = rows?['is_staff'] == true;
-    if (res.auth.currentSession != null) {
-      if (isStaff) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const LibraryHomeScreen()),
-        );
-      } else {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      await _login();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('ログインに失敗しました: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
-    } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('ログインに失敗しました')));
-      return;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _login() async {
+    final client = Supabase.instance.client;
+
+    final authResponse = await client.auth.signInWithPassword(
+      email: _mailCtrl.text.trim(),
+      password: _passCtrl.text,
+    );
+
+    if (authResponse.user == null) {
+      throw Exception('認証に失敗しました');
+    }
+
+    // lib_dataテーブルに存在するかチェック（図書館アカウントかどうか）
+    final libData = await client
+        .from('lib_data')
+        .select('user_id')
+        .eq('user_id', authResponse.user!.id)
+        .maybeSingle();
+
+    final isLibraryAccount = libData != null;
+
+    if (mounted) {
+      if (isLibraryAccount) {
+        context.go('/lib');
+      } else {
+        context.go('/user');
+      }
     }
   }
 
   void onSignup() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const SignupScreen()),
-    );
+    context.go('/signup');
   }
 }
 

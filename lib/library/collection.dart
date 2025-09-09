@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pocket_reception/user/rent.dart';
+import 'package:go_router/go_router.dart';
 
 class CollectionPage extends StatefulWidget {
   const CollectionPage({super.key});
@@ -38,9 +39,16 @@ class _CollectionPageState extends State<CollectionPage> {
         error = null;
       });
 
+      // 現在ログインしている図書館のIDを取得
+      final currentUser = Supabase.instance.client.auth.currentUser;
+      if (currentUser == null) {
+        throw Exception('ログインしていません');
+      }
+
       final response = await Supabase.instance.client
           .from('book')
           .select()
+          .eq('owner_id', currentUser.id) // 現在の図書館の書籍のみ取得
           .order('created_at', ascending: false);
 
       setState(() {
@@ -281,7 +289,7 @@ class _CollectionPageState extends State<CollectionPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       decoration: BoxDecoration(
-        color: const Color(0xFF4CAF50).withOpacity(0.1),
+        color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
         border: Border(bottom: BorderSide(color: Colors.grey[300]!)),
       ),
       child: Row(
@@ -656,7 +664,7 @@ class _CollectionPageState extends State<CollectionPage> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => context.pop(),
             child: const Text('閉じる'),
           ),
         ],

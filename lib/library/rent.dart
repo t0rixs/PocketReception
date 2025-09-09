@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-class RentPage extends StatelessWidget {
-  const RentPage({super.key});
+class LibraryRentPage extends StatelessWidget {
+  const LibraryRentPage({super.key});
 
   @override
   Widget build(BuildContext context) {

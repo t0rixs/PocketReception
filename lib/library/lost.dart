@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-class LostPage extends StatelessWidget {
-  const LostPage({super.key});
+class LibraryLostPage extends StatelessWidget {
+  const LibraryLostPage({super.key});
 
   @override
   Widget build(BuildContext context) {

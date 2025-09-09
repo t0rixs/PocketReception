@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:pocket_reception/login.dart';
-import 'package:pocket_reception/user/mypage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:pocket_reception/user/rent.dart';
+import 'package:pocket_reception/utils.dart';
+import 'package:go_router/go_router.dart';
 
 Widget bottomBar(BuildContext context, int selectedIndex) {
   final scrprefs = SharedPreferences.getInstance();
@@ -23,24 +22,13 @@ Widget bottomBar(BuildContext context, int selectedIndex) {
       if (index == selectedIndex) {
         return;
       }
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) {
-            switch (index) {
-              case 1:
-                return RentScreen();
-              case 2:
-                // TODO: ReturnScreenの実装後に修正
-                return const HomeScreen(); // 一時的に同じ画面に遷移
-              case 3:
-                return const MypageScreen();
-              default:
-                return const HomeScreen();
-            }
-          },
-        ),
-      );
+      final routes = [
+        '/user',
+        '/user/rent',
+        '/user/return',
+        '/user/mypage',
+      ];
+      context.go(routes[index]);
     },
   );
 }
@@ -70,10 +58,7 @@ Widget appBar(BuildContext context, Text title) {
       TextButton(
         onPressed: () {
           Supabase.instance.client.auth.signOut();
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const LoginScreen()),
-          );
+          context.go('/login');
         },
         child: const Icon(Icons.logout),
       ),
@@ -81,8 +66,8 @@ Widget appBar(BuildContext context, Text title) {
   );
 }
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+class UserHomeScreen extends StatelessWidget {
+  const UserHomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -133,7 +118,7 @@ class HomeScreen extends StatelessWidget {
           ListView.builder(
             shrinkWrap: true,
             itemBuilder: (context, index) {
-              return bookItem(books[index]);
+              return myBook(books[index]);
             },
             itemCount: books.length,
           ),
@@ -160,98 +145,4 @@ class HomeScreen extends StatelessWidget {
       bottomNavigationBar: bottomBar(context, 0),
     );
   }
-}
-
-Widget bookItem(Map<String, dynamic> book) {
-  return Card(
-    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    elevation: 2,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
-    ),
-    child: Container(
-      height: 120,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Container(
-              width: 76,
-              height: 96,
-              decoration: BoxDecoration(
-                color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: const Color(0xFF4CAF50).withValues(alpha: 0.2),
-                ),
-              ),
-              child: const Icon(Icons.book, color: Color(0xFF4CAF50), size: 32),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        book['title'] ?? '',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        (book['authors'] as List).join(', '),
-                        style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: const Color(0xFF4CAF50).withValues(alpha: 0.2),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.access_time,
-                          size: 16,
-                          color: Color(0xFF4CAF50),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '返却期限: 2025-09-05',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: const Color(0xFF4CAF50),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
