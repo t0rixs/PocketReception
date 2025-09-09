@@ -26,11 +26,6 @@ class RentScreen extends StatelessWidget {
   }
 }
 
-String proxiedUrl(String original) {
-  final base = "https://ifxkwijtqmkgcsxvgxqv.functions.supabase.co/books-proxy";
-  return "$base?url=${Uri.encodeComponent(original.replaceFirst('http://', 'https://'))}";
-}
-
 class BookScanner extends StatefulWidget {
   const BookScanner({super.key});
   @override
