@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:pocket_reception/user/home.dart';
 import 'package:pocket_reception/provider.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -317,12 +316,12 @@ class FinalRentScreen extends StatelessWidget {
                   final List<Map<String, dynamic>> registbooks = [];
                   for (int i = 0; i < books.length; i++) {
                     debugPrint('books[$i]: ${books[i]}');
-                    final rentbooks = await Supabase.instance.client
+                    final badbooks = await Supabase.instance.client
                         .from('rent')
                         .select('id')
                         .eq('book_id', books[i]['id'])
                         .eq('is_checked', false);
-                    if (rentbooks.isNotEmpty) {
+                    if (badbooks.isNotEmpty) {
                       debugPrint('errorbooks: ${books[i]}');
                       errorbooks.add(books[i]);
                       continue;
@@ -402,7 +401,11 @@ class FinalRentScreen extends StatelessWidget {
         ),
         actions: [
           ElevatedButton(
-            onPressed: () => context.pop(),
+            onPressed: () {
+              Provider.of<BookProvider>(context, listen: false)
+                  .clearWillRentBooks();
+              context.pop();
+            },
             child: const Text('OK', style: TextStyle(color: Colors.grey)),
           ),
         ],

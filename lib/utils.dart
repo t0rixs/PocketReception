@@ -147,7 +147,14 @@ final router = GoRouter(
     // ユーザーセクション
     GoRoute(path: '/user', builder: (_, __) => const UserHomeScreen()),
     GoRoute(path: '/user/rent', builder: (_, __) => user_rent.RentScreen()),
-    GoRoute(path: '/user/return', builder: (_, __) => const ReturnScreen()),
+    GoRoute(
+      path: '/user/return',
+      builder: (_, __) => const ReturnScreen(),
+      pageBuilder: (context, state) => NoTransitionPage(
+        key: ValueKey(state.uri.toString()),
+        child: const ReturnScreen(),
+      ),
+    ),
     GoRoute(path: '/user/mypage', builder: (_, __) => const MypageScreen()),
     GoRoute(
         path: '/user/rent/scanner',
@@ -997,5 +1004,32 @@ Widget appBar(BuildContext context, Text title) {
         child: const Icon(Icons.logout),
       ),
     ],
+  );
+}
+
+Widget bottomBar(BuildContext context, int selectedIndex) {
+  return BottomNavigationBar(
+    type: BottomNavigationBarType.fixed,
+    currentIndex: selectedIndex,
+    selectedItemColor: const Color(0xFF4CAF50), // Material Design Green
+    unselectedItemColor: Colors.grey,
+    items: [
+      BottomNavigationBarItem(icon: Icon(Icons.home), label: 'ホーム'),
+      BottomNavigationBarItem(icon: Icon(Icons.book), label: '借りる'),
+      BottomNavigationBarItem(icon: Icon(Icons.assignment_return), label: '返す'),
+      BottomNavigationBarItem(icon: Icon(Icons.person), label: 'マイページ'),
+    ],
+    onTap: (index) {
+      if (index == selectedIndex) {
+        return;
+      }
+      final routes = [
+        '/user',
+        '/user/rent',
+        '/user/return',
+        '/user/mypage',
+      ];
+      context.go(routes[index]);
+    },
   );
 }

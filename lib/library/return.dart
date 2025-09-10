@@ -115,13 +115,13 @@ class LibraryReturnPage extends StatelessWidget {
 
   Widget _buildTableRow(Map<String, dynamic> rentbook, int index) {
     final isEven = index % 2 == 0;
-    final bookData = Supabase.instance.client
+    Supabase.instance.client
         .from('book')
         .select('*')
         .eq('id', rentbook['book_id'])
         .single()
         .then((value) {
-      final userData = Supabase.instance.client
+      Supabase.instance.client
           .from('user_data')
           .select('user_name')
           .eq('id', rentbook['user_id'])

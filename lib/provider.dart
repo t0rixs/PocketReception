@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class UserProvider with ChangeNotifier {
   String _availableLibrary = '';
@@ -66,13 +65,8 @@ class ReturnProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  void setProcess(int process) {
+  Future<void> setProcess(int process) async {
     _process = process;
-    notifyListeners();
-  }
-
-  void clearProcess() {
-    _process = 0;
     notifyListeners();
   }
 

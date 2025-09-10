@@ -1,37 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pocket_reception/utils.dart';
-import 'package:go_router/go_router.dart';
-
-Widget bottomBar(BuildContext context, int selectedIndex) {
-  final scrprefs = SharedPreferences.getInstance();
-  scrprefs.then((value) => value.setInt('selectedIndex', selectedIndex));
-  return BottomNavigationBar(
-    type: BottomNavigationBarType.fixed,
-    currentIndex: selectedIndex,
-    selectedItemColor: const Color(0xFF4CAF50), // Material Design Green
-    unselectedItemColor: Colors.grey,
-    items: [
-      BottomNavigationBarItem(icon: Icon(Icons.home), label: 'ホーム'),
-      BottomNavigationBarItem(icon: Icon(Icons.book), label: '借りる'),
-      BottomNavigationBarItem(icon: Icon(Icons.assignment_return), label: '返す'),
-      BottomNavigationBarItem(icon: Icon(Icons.person), label: 'マイページ'),
-    ],
-    onTap: (index) {
-      if (index == selectedIndex) {
-        return;
-      }
-      final routes = [
-        '/user',
-        '/user/rent',
-        '/user/return',
-        '/user/mypage',
-      ];
-      context.go(routes[index]);
-    },
-  );
-}
 
 class UserHomeScreen extends StatelessWidget {
   const UserHomeScreen({super.key});
@@ -146,7 +115,8 @@ class UserHomeScreen extends StatelessWidget {
     final rows = await Supabase.instance.client
         .from('rent')
         .select('*, book:book_id(*)') // book を入れ子で取得
-        .eq('user_id', uid);
+        .eq('user_id', uid)
+        .isFilter('returned_at', null);
 
     return List<Map<String, dynamic>>.from(rows as List);
   }
