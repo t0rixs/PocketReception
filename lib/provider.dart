@@ -21,6 +21,11 @@ class BookProvider with ChangeNotifier {
     _willRentBooks.clear();
     notifyListeners();
   }
+
+  void removeWillRentBook(String isbn13) {
+    _willRentBooks.removeWhere((book) => book['isbn13'] == isbn13);
+    notifyListeners();
+  }
 }
 
 class ExistedBookProvider with ChangeNotifier {

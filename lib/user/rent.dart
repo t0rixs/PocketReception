@@ -46,7 +46,8 @@ Future<Map<String, dynamic>?> serchBook(String rawIsbn, String libId) async {
   return response.firstOrNull;
 }
 
-class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
+class _BookScannerState extends State<BookScanner>
+    with RouteAware, WidgetsBindingObserver {
   MobileScannerController? _controller;
   final double _cameraWidth = 300.0;
   final double _cameraHeight = 200.0;
@@ -57,7 +58,6 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _controller = MobileScannerController(
       detectionSpeed: DetectionSpeed.noDuplicates,
       facing: CameraFacing.back,
@@ -67,9 +67,23 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    routeObserver.unsubscribe(this);
     _controller?.dispose();
     super.dispose();
+  }
+
+  @override
+  void didPopNext() {
+    debugPrint("ReturnScreen: didPopNext → データ再読込します");
+    setState(() {
+      Provider.of<BookProvider>(context, listen: false).clearWillRentBooks();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    routeObserver.subscribe(this, ModalRoute.of(context)!);
   }
 
   @override
@@ -169,9 +183,6 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
                                   return;
                                 }
                                 if (info == null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('該当データなし')),
-                                  );
                                   _locked = false;
                                   return;
                                 }
@@ -216,7 +227,7 @@ class _BookScannerState extends State<BookScanner> with WidgetsBindingObserver {
                 child: ListView.builder(
                   itemBuilder: (context, index) {
                     final book = books[index];
-                    return rentBookList(book);
+                    return rentBookListWithCancel(book, context);
                   },
                   itemCount: books.length,
                 ),
@@ -288,8 +299,6 @@ class FinalRentScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final bookProvider = Provider.of<BookProvider>(context, listen: false);
     final books = bookProvider.willRentBooks;
-    final availableLibrary =
-        Provider.of<UserProvider>(context, listen: false).availableLibrary;
     final List<Map<String, dynamic>> errorbooks = [];
     return Scaffold(
       appBar: AppBar(title: Text('借りる')),
@@ -302,7 +311,7 @@ class FinalRentScreen extends StatelessWidget {
                 child: ListView.builder(
                   itemBuilder: (context, index) {
                     final book = books[index];
-                    return rentBookList(book);
+                    return rentBookListWithCancel(book, context);
                   },
                   itemCount: books.length,
                 ),

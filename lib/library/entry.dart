@@ -327,6 +327,7 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
         SnackBar(content: Text('登録エラー: $e')),
       );
     } finally {
+      Provider.of<BookProvider>(context, listen: false).clearWillRentBooks();
       setState(() => _isLoading = false);
     }
   }

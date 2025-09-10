@@ -12,6 +12,8 @@ import 'package:pocket_reception/library/lost.dart';
 import 'package:pocket_reception/library/entry.dart';
 import 'package:pocket_reception/library/collection.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:pocket_reception/provider.dart';
+import 'package:provider/provider.dart';
 
 /// --- Common book item renderers ------------------------------------------------
 
@@ -20,7 +22,7 @@ Widget myBookList(Map<String, dynamic> book) => bookListTemplate(book, 'my');
 Widget rentBookList(Map<String, dynamic> book) =>
     bookListTemplate(book, 'rent');
 
-Widget bookListTemplate(Map<String, dynamic> book, String type) {
+Widget rentBookListWithCancel(Map<String, dynamic> book, BuildContext context) {
   return Card(
     margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     elevation: 2,
@@ -33,6 +35,19 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
+          // キャンセルボタン
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: IconButton(
+              onPressed: () {
+                Provider.of<BookProvider>(context, listen: false)
+                    .removeWillRentBook(book['isbn13']);
+              },
+              icon: const Icon(Icons.cancel, color: Colors.red, size: 28),
+              tooltip: 'キャンセル',
+            ),
+          ),
+          // 本の画像
           const Padding(
             padding: EdgeInsets.all(12),
             child: SizedBox(
@@ -46,6 +61,7 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
               ),
             ),
           ),
+          // 本の情報
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -62,11 +78,15 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         (book['authors'] as List?)?.join(', ') ?? '',
                         style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                     ],
                   ),
@@ -75,10 +95,7 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: const Color(0xFF4CAF50).withValues(alpha: 0.2),
-                      ),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
@@ -105,8 +122,127 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
   );
 }
 
-/// --- Router --------------------------------------------------------------------
+Widget bookListTemplate(Map<String, dynamic> book, String type) {
+  Future<Map<String, dynamic>> rent() async {
+    final rent = await Supabase.instance.client
+        .from('rent')
+        .select('due_at')
+        .eq('book_id', book['id'])
+        .isFilter('returned_at', null)
+        .single();
+    final rentbook = Map<String, dynamic>.from(rent);
+    return rentbook;
+  }
 
+  return FutureBuilder<Map<String, dynamic>>(
+    future: rent(),
+    builder: (context, snapshot) {
+      return Card(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side:
+              BorderSide(color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+        ),
+        child: SizedBox(
+          height: 120,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  width: 76,
+                  height: 96,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Color(0xFF4CAF50),
+                    ),
+                    child: Icon(Icons.book, color: Colors.white, size: 32),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            book['title'] ?? '',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            (book['authors'] as List?)?.join(', ') ?? '',
+                            style: TextStyle(
+                                fontSize: 14, color: Colors.grey[600]),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color:
+                                const Color(0xFF4CAF50).withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.access_time,
+                                size: 16, color: Color(0xFF4CAF50)),
+                            SizedBox(width: 4),
+                            if (type == 'rent')
+                              Text(
+                                  '返却期限: ${DateTime.now().add(Duration(days: 14)).toString().split('T').first}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF4CAF50),
+                                    fontWeight: FontWeight.w500,
+                                  )),
+                            if (type == 'my')
+                              Text(
+                                  '返却期限: ${snapshot.data?['due_at']?.toString().split('T').first}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF4CAF50),
+                                    fontWeight: FontWeight.w500,
+                                  )),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// --- Router --------------------------------------------------------------------
+final RouteObserver<ModalRoute<void>> routeObserver =
+    RouteObserver<ModalRoute<void>>();
 final router = GoRouter(
   initialLocation: '/login',
   // ここでは最小構成として常に遷移許可。必要なら元の認証リダイレクトを戻す。
@@ -170,6 +306,7 @@ final router = GoRouter(
         path: '/user/return/process',
         builder: (_, __) => const ReturnPictureScreen()),
   ],
+  observers: [routeObserver],
 );
 
 /// --- Shell (左サイドの NavigationRail を共通化) --------------------------------
@@ -198,6 +335,10 @@ class LibraryShell extends StatelessWidget {
                     '/lib/lost',
                     '/lib/entry'
                   ];
+                  Provider.of<ReturnProvider>(context, listen: false)
+                      .clearWillReturnBook();
+                  Provider.of<ReturnProvider>(context, listen: false)
+                      .setProcess(0);
                   context.go(routes[i]);
                 },
                 destinations: const [

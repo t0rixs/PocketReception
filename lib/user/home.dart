@@ -34,15 +34,17 @@ class UserHomeScreen extends StatelessWidget {
 
                   return ListView.builder(
                     shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(top: 12),
                     itemCount: byOwner.length,
                     itemBuilder: (context, i) {
                       final entry = byOwner.entries.elementAt(i);
                       final ownerId = entry.key;
                       final books = entry.value;
+                      debugPrint('byOwner: $ownerId');
 
                       return FutureBuilder(
-                          future: libraryList(books, [ownerId], i),
+                          future: libraryList(books, ownerId),
                           builder: (context, snapshot) {
                             return snapshot.data ?? const SizedBox.shrink();
                           });
@@ -58,10 +60,12 @@ class UserHomeScreen extends StatelessWidget {
     );
   }
 
-  Future<Widget> libraryList(List<Map<String, dynamic>> books,
-      List<String> libraryList, int index) async {
+  Future<Widget> libraryList(
+      List<Map<String, dynamic>> books, String ownerId) async {
+    debugPrint('ownerId: $ownerId');
+    debugPrint('books: $books');
     return FutureBuilder(
-        future: _getLibraryName(libraryList[index]),
+        future: _getLibraryName(ownerId),
         builder: (context, snapshot) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,6 +102,7 @@ class UserHomeScreen extends StatelessWidget {
               ),
               ListView.builder(
                 shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
                 itemBuilder: (context, index) {
                   return myBookList(books[index]);
                 },
@@ -117,6 +122,7 @@ class UserHomeScreen extends StatelessWidget {
         .select('*, book:book_id(*)') // book を入れ子で取得
         .eq('user_id', uid)
         .isFilter('returned_at', null);
+    debugPrint('rows: $rows');
 
     return List<Map<String, dynamic>>.from(rows as List);
   }

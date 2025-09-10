@@ -86,32 +86,47 @@ class ReturnScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(8),
               child: Container(
+                width: 80,
                 height: 120,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(4),
                   color: Colors.grey[300],
                 ),
-                child: Image.network(proxiedUrl(thumbnail)),
+                child: Image.network(proxiedUrl(thumbnail), fit: BoxFit.cover),
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                Text(title),
-                Text(row['book']?['authors']?.join(', ') ?? ''),
-                const SizedBox(height: 8),
-                Text(
-                  dueAt != null ? '返却期限まであと${daysLeft}日' : '返却期限未設定',
-                ),
-                Text(
-                  '返却予定日: ' +
-                      (dueAt != null
-                          ? dueAt.toLocal().toIso8601String().split('T').first
-                          : '-'),
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                  Text(
+                    row['book']?['authors']?.join(', ') ?? '',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    dueAt != null ? '返却期限まであと${daysLeft}日' : '返却期限未設定',
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                  Text(
+                    '返却予定日: ' +
+                        (dueAt != null
+                            ? dueAt.toLocal().toIso8601String().split('T').first
+                            : '-'),
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ],
+              ),
             )
           ],
         ),
@@ -358,11 +373,22 @@ class _CameraPreviewWidgetState extends State<CameraPreviewWidget> {
                           child: Row(
                             children: [
                               Image.network(proxiedUrl(thumbnail)),
-                              Column(
-                                children: [
-                                  Text(title),
-                                  Text(authors),
-                                ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      title,
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                    ),
+                                    Text(
+                                      authors,
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
