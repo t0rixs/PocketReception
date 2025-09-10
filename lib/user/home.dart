@@ -33,39 +33,6 @@ Widget bottomBar(BuildContext context, int selectedIndex) {
   );
 }
 
-Widget appBar(BuildContext context, Text title) {
-  return AppBar(
-    title: title,
-    centerTitle: true,
-    elevation: 0,
-    backgroundColor: Colors.white,
-    bottom: PreferredSize(
-      preferredSize: const Size.fromHeight(1),
-      child: Container(
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Colors.black12, width: 1)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black12,
-              offset: Offset(0, 1),
-              blurRadius: 2,
-            ),
-          ],
-        ),
-      ),
-    ),
-    actions: <Widget>[
-      TextButton(
-        onPressed: () {
-          Supabase.instance.client.auth.signOut();
-          context.go('/login');
-        },
-        child: const Icon(Icons.logout),
-      ),
-    ],
-  );
-}
-
 class UserHomeScreen extends StatelessWidget {
   const UserHomeScreen({super.key});
 

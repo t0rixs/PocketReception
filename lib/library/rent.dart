@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pocket_reception/utils.dart';
 
 class LibraryRentPage extends StatelessWidget {
   const LibraryRentPage({super.key});
@@ -6,9 +7,10 @@ class LibraryRentPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: Text('貸出の確認'),
+      appBar: AppBar(
+        title: const Text('貸出履歴'),
       ),
+      body: const RentTable(),
     );
   }
 }
