@@ -37,3 +37,47 @@ class ExistedBookProvider with ChangeNotifier {
     notifyListeners();
   }
 }
+
+class ReturnProvider with ChangeNotifier {
+  Map<String, dynamic> _willReturnBook = {};
+  Map<String, dynamic> get willReturnBook => _willReturnBook;
+  int _process = 0;
+  int get process => _process;
+  String _title = '';
+  String get title => _title;
+  String _thumbnail = '';
+  String get thumbnail => _thumbnail;
+  DateTime? _dueAt;
+  DateTime? get dueAt => _dueAt;
+  int? _daysLeft;
+  int? get daysLeft => _daysLeft;
+  Future<void> setWillReturnBook(Map<String, dynamic> data, String title,
+      String thumbnail, DateTime? dueAt, int? daysLeft) async {
+    _title = title;
+    _thumbnail = thumbnail;
+    _dueAt = dueAt;
+    _daysLeft = daysLeft;
+    _willReturnBook = data;
+    notifyListeners();
+  }
+
+  void clearWillReturnBook() {
+    _willReturnBook.clear();
+    notifyListeners();
+  }
+
+  void setProcess(int process) {
+    _process = process;
+    notifyListeners();
+  }
+
+  void clearProcess() {
+    _process = 0;
+    notifyListeners();
+  }
+
+  void incrementProcess() {
+    _process++;
+    notifyListeners();
+  }
+}

@@ -159,6 +159,9 @@ final router = GoRouter(
     // 認証
     GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
     GoRoute(path: '/signup', builder: (_, __) => const SignupScreen()),
+    GoRoute(
+        path: '/user/return/process',
+        builder: (_, __) => const ReturnPictureScreen()),
   ],
 );
 

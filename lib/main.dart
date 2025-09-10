@@ -9,6 +9,7 @@ import 'package:pocket_reception/utils.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   await Supabase.initialize(
     url: 'https://ifxkwijtqmkgcsxvgxqv.supabase.co',
     anonKey:
@@ -20,6 +21,7 @@ void main() async {
         ChangeNotifierProvider(create: (context) => UserProvider()),
         ChangeNotifierProvider(create: (context) => BookProvider()),
         ChangeNotifierProvider(create: (context) => ExistedBookProvider()),
+        ChangeNotifierProvider(create: (context) => ReturnProvider()),
       ],
       child: const MyApp(),
     ),
