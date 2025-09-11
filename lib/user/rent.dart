@@ -677,7 +677,7 @@ class FinalRentScreen extends StatelessWidget {
                             .from('rent')
                             .select('id')
                             .eq('book_id', books[i]['id'])
-                            .not('rent_state', 'is', '完了');
+                            .neq('rent_state', '完了');
                         if (badbooks.isNotEmpty) {
                           debugPrint('errorbooks: ${books[i]}');
                           errorbooks.add(books[i]);

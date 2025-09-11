@@ -508,134 +508,356 @@ class ReturnDamageScreen extends StatefulWidget {
 }
 
 class _ReturnDamageScreenState extends State<ReturnDamageScreen> {
+  String reason = '';
+  String where = '';
+  String damage = '';
+  final List<String> damege_type = ['破れ', '滲み', '書き込み', 'その他'];
+
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<ReturnProvider>(context, listen: false);
-    String reason = '';
-    String where = '';
-    List<String> damege_type = ['破れ', '滲み', '書き込み', 'その他'];
-    String damage = '';
     final book = provider.willReturnBook['book'];
     debugPrint('book[thumbnail]: ${book?['thumbnail']}');
     final url = proxiedUrl(book?['thumbnail'] ?? '');
 
     return Scaffold(
       appBar: appBar(context, const Text('破損申請')) as PreferredSizeWidget,
-      body: Column(
-        children: [
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                  color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
-            ),
-            child: SizedBox(
-              height: 120,
+      backgroundColor: const Color(0xFF4CAF50).withValues(alpha: 0.05),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ヘッダー情報
+            Container(
+              margin: const EdgeInsets.only(bottom: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Colors.orange.withValues(alpha: 0.3),
+                ),
+              ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
                 children: [
-                  // 本の画像
-                  Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(
-                      height: 96,
-                      child: Image.network(url),
-                    ),
+                  const Icon(
+                    Icons.warning_outlined,
+                    color: Colors.orange,
+                    size: 24,
                   ),
-                  // 本の情報
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                book?['title'] ?? '',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                (book?['authors'] as List?)?.join(', ') ?? '',
-                                style: TextStyle(
-                                    fontSize: 14, color: Colors.grey[600]),
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                              ),
-                            ],
-                          ),
-                        ],
+                    child: Text(
+                      '返却する本に破損がある場合は、こちらから申請してください',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.orange[700],
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          const Text('破損種類'),
-          DropdownButton(
-            items: damege_type
-                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                .toList(),
-            onChanged: (value) {
-              damage = value ?? '破れ';
-            },
-          ),
-          (damage != 'その他')
-              ? TextField(
-                  onChanged: (value) {
-                    damage = value;
-                  },
-                  decoration: InputDecoration(labelText: '破損内容を簡単に教えてください'),
-                )
-              : const SizedBox.shrink(),
-          const SizedBox(height: 8),
-          const Text('破損箇所'),
-          TextField(
-            onChanged: (value) {
-              where = value;
-            },
-            decoration: InputDecoration(labelText: '破損箇所'),
-          ),
-          const SizedBox(height: 8),
-          const Text('破損理由'),
-          TextField(
-            onChanged: (value) {
-              reason = value;
-            },
-            decoration: InputDecoration(labelText: '破損理由'),
-          ),
-          const SizedBox(height: 8),
-          ElevatedButton(
-            onPressed: () async {
-              final c = Supabase.instance.client;
-              final Map<String, dynamic> damageInfo = {
-                "reason": reason,
-                "where": where,
-                "damage": damage,
-              };
-              await c
-                  .from('rent')
-                  .update({'returned_at': DateTime.now().toIso8601String()}).eq(
-                      'id', book?['id']);
-              await c
-                  .from('rent')
-                  .update({'break_request': damageInfo}).eq('id', book?['id']);
-            },
-            child: const Text('申請'),
-          ),
-        ],
+
+            // 本の情報カード
+            Card(
+              margin: const EdgeInsets.only(bottom: 24),
+              elevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                    color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+              ),
+              child: SizedBox(
+                height: 120,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: [
+                    // 本の画像
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Container(
+                        width: 76,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(4),
+                          color: Colors.grey[300],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: Image.network(
+                            url,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Color(0xFF4CAF50),
+                                ),
+                                child: Icon(Icons.book,
+                                    color: Colors.white, size: 32),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                    // 本の情報
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              book?['title'] ?? '',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 2,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              (book?['authors'] as List?)?.join(', ') ?? '',
+                              style: TextStyle(
+                                  fontSize: 14, color: Colors.grey[600]),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 破損種類セクション
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '破損種類',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF4CAF50),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey[400]!),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: damage.isEmpty ? null : damage,
+                        hint: const Text('破損種類を選択してください'),
+                        items: damege_type
+                            .map((e) =>
+                                DropdownMenuItem(value: e, child: Text(e)))
+                            .toList(),
+                        onChanged: (value) {
+                          setState(() {
+                            damage = value ?? '破れ';
+                          });
+                        },
+                        isExpanded: true,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // その他の場合の追加入力
+            if (damage == 'その他')
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '破損内容詳細',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF4CAF50),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      onChanged: (value) {
+                        damage = value;
+                      },
+                      decoration: InputDecoration(
+                        labelText: '破損内容を詳しく教えてください',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            // 破損箇所セクション
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '破損箇所',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF4CAF50),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    onChanged: (value) {
+                      where = value;
+                    },
+                    decoration: InputDecoration(
+                      labelText: '破損箇所（例：表紙、○ページ目など）',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // 破損理由セクション
+            Container(
+              margin: const EdgeInsets.only(bottom: 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '破損理由',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF4CAF50),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    onChanged: (value) {
+                      reason = value;
+                    },
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: '破損した経緯や理由を教えてください',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // 申請ボタン
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () async {
+                  if (damage.isEmpty || where.isEmpty || reason.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('すべての項目を入力してください'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                    return;
+                  }
+
+                  final c = Supabase.instance.client;
+                  final Map<String, dynamic> damageInfo = {
+                    "reason": reason,
+                    "where": where,
+                    "damage": damage,
+                  };
+
+                  try {
+                    await c.from('rent').update({
+                      'returned_at': DateTime.now().toIso8601String()
+                    }).eq('id', book?['id']);
+                    await c.from('rent').update(
+                        {'break_request': damageInfo}).eq('id', book?['id']);
+                    await c
+                        .from('rent')
+                        .update({'rent_state': '自己申告'}).eq('id', book?['id']);
+
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('破損申請が完了しました'),
+                          backgroundColor: Color(0xFF4CAF50),
+                        ),
+                      );
+                      // 前の画面に戻る
+                      context.pop();
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('申請中にエラーが発生しました: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
+                  }
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.orange,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 4,
+                ),
+                icon: const Icon(Icons.report_problem, size: 20),
+                label: const Text(
+                  '破損申請を提出',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
