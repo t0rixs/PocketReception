@@ -97,18 +97,109 @@ Widget rentBookListWithCancel(Map<String, dynamic> book, BuildContext context) {
                       color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.access_time,
                             size: 16, color: Color(0xFF4CAF50)),
                         SizedBox(width: 4),
-                        Text('返却期限: 2025-09-05',
+                        Text(
+                            '返却期限: ${DateTime.now().add(Duration(days: 14)).toLocal().toString().split(' ')[0]}',
                             style: TextStyle(
                               fontSize: 12,
                               color: Color(0xFF4CAF50),
                               fontWeight: FontWeight.w500,
                             )),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget rentBookListFinal(Map<String, dynamic> book) {
+  return Card(
+    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    elevation: 2,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+    ),
+    child: SizedBox(
+      height: 120,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.start,
+        children: [
+          // 本の画像
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: SizedBox(
+              width: 76,
+              height: 96,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0xFF4CAF50),
+                ),
+                child: Icon(Icons.book, color: Colors.white, size: 32),
+              ),
+            ),
+          ),
+          // 本の情報
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        book['title'] ?? '',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        (book['authors'] as List?)?.join(', ') ?? '',
+                        style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.access_time,
+                            size: 16, color: Color(0xFF4CAF50)),
+                        const SizedBox(width: 4),
+                        Text(
+                          '返却期限: ${DateTime.now().add(Duration(days: 14)).toLocal().toString().split(' ')[0]}}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF4CAF50),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -130,7 +221,7 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
         .eq('book_id', book['id'])
         .isFilter('returned_at', null)
         .single();
-    final rentbook = Map<String, dynamic>.from(rent);
+    final rentbook = Map<String, dynamic>.from(rent as Map<String, dynamic>);
     return rentbook;
   }
 
@@ -150,17 +241,12 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.start,
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(12),
                 child: SizedBox(
-                  width: 76,
                   height: 96,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Color(0xFF4CAF50),
-                    ),
-                    child: Icon(Icons.book, color: Colors.white, size: 32),
-                  ),
+                  child: Image.network(proxiedUrl(book['thumbnail']),
+                      fit: BoxFit.cover),
                 ),
               ),
               Expanded(
@@ -277,6 +363,13 @@ final router = GoRouter(
         GoRoute(
             path: '/lib/entry/final-entry',
             builder: (_, __) => FinalEntryPage()),
+        GoRoute(
+          path: '/lib/return/process',
+          builder: (_, state) {
+            return LibraryReturnProcessPage(
+                rentbook: state.extra as Map<String, dynamic>);
+          },
+        ),
       ],
     ),
 
@@ -485,7 +578,7 @@ class _RentTableState extends State<RentTable> {
 
       // 状態でフィルタ
       if (selectedStatus != null) {
-        final isChecked = book['is_checked'] == true;
+        final isChecked = book['rent_state'] == '完了';
         if (selectedStatus == '返却済み' && !isChecked) return false;
         if (selectedStatus == '貸出中' && isChecked) return false;
       }
@@ -712,12 +805,17 @@ class _RentTableState extends State<RentTable> {
           ),
           const Spacer(),
           Text(
-            '貸出中: ${filteredBooks.where((b) => b['is_checked'] != true).length}冊',
+            '貸出中: ${filteredBooks.where((b) => b['rent_state'] == null).length}冊',
             style: const TextStyle(fontSize: 12, color: Colors.orange),
           ),
           const SizedBox(width: 12),
           Text(
-            '返却済み: ${filteredBooks.where((b) => b['is_checked'] == true).length}冊',
+            '返却処理中: ${filteredBooks.where((b) => b['rent_state'] != null && b['rent_state'] != '完了').length}冊',
+            style: const TextStyle(fontSize: 12, color: Colors.orange),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            '返却済み: ${filteredBooks.where((b) => b['rent_state'] == '完了').length}冊',
             style: const TextStyle(fontSize: 12, color: Color(0xFF4CAF50)),
           ),
         ],
@@ -840,7 +938,7 @@ class _RentTableState extends State<RentTable> {
           _buildHeaderCell('貸出日', 120, 'rented_at'),
           _buildHeaderCell('返却予定日', 120, 'due_at'),
           _buildHeaderCell('返却日', 120, 'returned_at'),
-          _buildHeaderCell('状態', 80, 'is_checked'),
+          _buildHeaderCell('状態', 80, 'rent_state'),
         ],
       ),
     );
@@ -981,13 +1079,17 @@ class _RentTableState extends State<RentTable> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: book['is_checked'] == true
+                color: book['rent_state'] == '完了'
                     ? const Color(0xFF4CAF50)
                     : Colors.orange,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                book['is_checked'] == true ? '返却済み' : '貸出中',
+                book['rent_state'] == '完了'
+                    ? '返却完了'
+                    : book['returned_at'] != null
+                        ? '返却処理中'
+                        : '貸出中',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 11,
@@ -1014,7 +1116,6 @@ class _RentTableState extends State<RentTable> {
   Future<void> _showBookDetails(Map<String, dynamic> book) async {
     final bookData = book['book'] ?? {};
     final thumbnail = bookData['thumbnail'];
-
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -1073,7 +1174,11 @@ class _RentTableState extends State<RentTable> {
                     '返却日', book['returned_at'].toString().split('T').first),
               _buildDetailRow(
                 '返却状態',
-                book['is_checked'] == true ? '返却済み' : '貸出中',
+                book['rent_state'] == '完了'
+                    ? '返却完了'
+                    : book['returned_at'] != null
+                        ? '返却処理中'
+                        : '貸出中',
               ),
             ],
           ),

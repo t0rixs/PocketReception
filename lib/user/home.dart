@@ -82,17 +82,30 @@ class UserHomeScreen extends StatelessWidget {
                   ),
                 ),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Icon(
-                      Icons.library_books,
-                      color: Color(0xFF4CAF50),
-                      size: 24,
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.library_books,
+                          color: Color(0xFF4CAF50),
+                          size: 24,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          '${snapshot.data}図書館',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF4CAF50),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
                     Text(
-                      '${snapshot.data}図書館',
+                      '${books.length}冊',
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: 16,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF4CAF50),
                       ),

@@ -9,17 +9,122 @@ import 'package:go_router/go_router.dart';
 class RentScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final library = Supabase.instance.client
+        .from('lib_data')
+        .select('user_name')
+        .eq('user_id',
+            Provider.of<UserProvider>(context, listen: false).availableLibrary)
+        .maybeSingle;
+
     return Scaffold(
       appBar: AppBar(title: const Text('バーコードスキャン')),
       bottomNavigationBar: bottomBar(context, 1),
       backgroundColor: Colors.white,
-      body: Center(
-        child: GestureDetector(
-          onTap: () {
-            context.go('/user/rent/scanner');
-          },
-          child: const Text('スキャナを起動'),
-        ),
+      body: Container(
+        color: const Color(0xFF4CAF50).withValues(alpha: 0.05),
+        child: FutureBuilder(
+            future: library(),
+            builder: (context, snapshot) {
+              return Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 20),
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 20),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFF4CAF50).withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.library_books,
+                            color: Color(0xFF4CAF50),
+                            size: 24,
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '${snapshot.data?['user_name'] ?? ''}図書館で本を借りる',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF4CAF50),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: GestureDetector(
+                          onTap: () {
+                            context.go('/user/rent/scanner');
+                          },
+                          child: Card(
+                            elevation: 4,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(32),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(16),
+                                gradient: LinearGradient(
+                                  colors: [
+                                    const Color(0xFF4CAF50)
+                                        .withValues(alpha: 0.1),
+                                    const Color(0xFF4CAF50)
+                                        .withValues(alpha: 0.05),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                              ),
+                              child: const Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.qr_code_scanner,
+                                    size: 80,
+                                    color: Color(0xFF4CAF50),
+                                  ),
+                                  SizedBox(height: 24),
+                                  Text(
+                                    'バーコードスキャナを起動',
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF4CAF50),
+                                    ),
+                                  ),
+                                  SizedBox(height: 8),
+                                  Text(
+                                    '本のバーコードをスキャンして借りる手続きを開始します',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
       ),
     );
   }
@@ -36,14 +141,18 @@ class BookScanner extends StatefulWidget {
   State<BookScanner> createState() => _BookScannerState();
 }
 
-Future<Map<String, dynamic>?> serchBook(String rawIsbn, String libId) async {
+Future<Map<String, dynamic>?> serchBook(
+    String rawIsbn, String libId, BuildContext context) async {
   final supabase = Supabase.instance.client;
-  final response = await supabase
-      .from('book')
-      .select()
-      .eq('isbn13', rawIsbn)
-      .eq('owner_id', libId);
-  return response.firstOrNull;
+  final response = await supabase.from('book').select().eq('isbn13', rawIsbn);
+  for (final book in response) {
+    if (book['owner_id'] == libId) {
+      return book;
+    }
+  }
+  //ハッカソン用
+  errorDialog(context, '別の図書館の本の可能性があります');
+  return null;
 }
 
 class _BookScannerState extends State<BookScanner>
@@ -136,14 +245,34 @@ class _BookScannerState extends State<BookScanner>
     );
     return Scaffold(
       bottomNavigationBar: bottomBar(context, 1),
-      appBar: AppBar(title: const Text('バーコードスキャン')),
+      appBar: AppBar(
+          title: const Text('本のスキャン'),
+          leading: IconButton(
+            onPressed: () {
+              context.go('/user/rent');
+            },
+            icon: const Icon(Icons.arrow_back),
+          )),
+      backgroundColor: const Color(0xFF4CAF50).withValues(alpha: 0.05),
       body: Stack(
         children: [
           Column(
             children: [
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
+              // カメラセクション
+              Container(
+                margin: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
                   child: SizedBox(
                     width: _cameraWidth,
                     height: _cameraHeight,
@@ -174,7 +303,7 @@ class _BookScannerState extends State<BookScanner>
                                         listen: false)
                                     .availableLibrary;
                                 final Map<String, dynamic>? info =
-                                    await serchBook(digits, libId);
+                                    await serchBook(digits, libId, context);
                                 setState(() {
                                   _locked = true;
                                 });
@@ -184,6 +313,7 @@ class _BookScannerState extends State<BookScanner>
                                 }
                                 if (info == null) {
                                   _locked = false;
+                                  errorDialog(context, '該当データなし');
                                   return;
                                 }
                                 if (!books.any(
@@ -221,32 +351,139 @@ class _BookScannerState extends State<BookScanner>
                   ),
                 ),
               ),
-              Text('${books.length}件の本が見つかりました'),
-              Text("Debug: ${_locked}"),
-              Expanded(
-                child: ListView.builder(
-                  itemBuilder: (context, index) {
-                    final book = books[index];
-                    return rentBookListWithCancel(book, context);
-                  },
-                  itemCount: books.length,
+
+              // 本の件数表示
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: books.isEmpty
+                      ? Colors.grey.withValues(alpha: 0.1)
+                      : const Color(0xFF4CAF50).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: books.isEmpty
+                        ? Colors.grey.withValues(alpha: 0.2)
+                        : const Color(0xFF4CAF50).withValues(alpha: 0.2),
+                  ),
                 ),
+                child: Row(
+                  children: [
+                    Icon(
+                      books.isEmpty ? Icons.search : Icons.book_outlined,
+                      color:
+                          books.isEmpty ? Colors.grey : const Color(0xFF4CAF50),
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      books.isEmpty
+                          ? 'バーコードをスキャンしてください'
+                          : '${books.length}件の本が見つかりました',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: books.isEmpty
+                            ? Colors.grey[600]
+                            : const Color(0xFF4CAF50),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 本のリスト
+              Expanded(
+                child: books.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.qr_code_scanner,
+                              size: 64,
+                              color: Colors.grey[400],
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              '本のバーコードをスキャンして\n借りる本を追加してください',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 8),
+                        child: ListView.builder(
+                          itemBuilder: (context, index) {
+                            final book = books[index];
+                            return rentBookListWithCancel(book, context);
+                          },
+                          itemCount: books.length,
+                        ),
+                      ),
               ),
             ],
           ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: TextButton(
-              onPressed: () {
-                context.go('/user/rent/final-rent');
-              },
-              child: const Text('借りる'),
+
+          // 借りるボタン
+          if (books.isNotEmpty)
+            Positioned(
+              bottom: 20,
+              left: 16,
+              right: 16,
+              child: ElevatedButton(
+                onPressed: () {
+                  context.go('/user/rent/final-rent');
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4CAF50),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 4,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.book, size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${books.length}冊の本を借りる',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
         ],
       ),
     );
   }
+}
+
+Widget errorDialog(BuildContext context, String message) {
+  return AlertDialog(
+    title: Text('エラー'),
+    content: Text(message),
+    actions: [
+      TextButton(
+          onPressed: () {
+            context.pop();
+          },
+          child: Text('OK')),
+    ],
+  );
 }
 
 class _CutoutPainter extends CustomPainter {
@@ -301,52 +538,190 @@ class FinalRentScreen extends StatelessWidget {
     final books = bookProvider.willRentBooks;
     final List<Map<String, dynamic>> errorbooks = [];
     return Scaffold(
-      appBar: AppBar(title: Text('借りる')),
+      appBar: AppBar(
+        title: const Text('借りる確認'),
+        leading: IconButton(
+          onPressed: () {
+            context.go('/user/rent/scanner');
+          },
+          icon: const Icon(Icons.arrow_back),
+        ),
+      ),
+      backgroundColor: const Color(0xFF4CAF50).withValues(alpha: 0.05),
       body: Stack(
         children: [
           Column(
             children: [
-              Text('${books.length}件の本が見つかりました'),
+              // ヘッダー情報
+              Container(
+                margin: const EdgeInsets.all(16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFF4CAF50).withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline,
+                      color: Color(0xFF4CAF50),
+                      size: 24,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      '${books.length}冊の本を借りる準備ができました',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF4CAF50),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 注意事項
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.orange.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      color: Colors.orange[700],
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '返却期限は2週間後です。期限内に必ず返却してください。',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.orange[700],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 本のリスト
               Expanded(
-                child: ListView.builder(
-                  itemBuilder: (context, index) {
-                    final book = books[index];
-                    return rentBookListWithCancel(book, context);
-                  },
-                  itemCount: books.length,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 8),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 100), // ボタン分の余白
+                    itemBuilder: (context, index) {
+                      final book = books[index];
+                      return rentBookListFinal(book);
+                    },
+                    itemCount: books.length,
+                  ),
                 ),
               ),
             ],
           ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: TextButton(
-                onPressed: () async {
-                  final List<Map<String, dynamic>> registbooks = [];
-                  for (int i = 0; i < books.length; i++) {
-                    debugPrint('books[$i]: ${books[i]}');
-                    final badbooks = await Supabase.instance.client
-                        .from('rent')
-                        .select('id')
-                        .eq('book_id', books[i]['id'])
-                        .eq('is_checked', false);
-                    if (badbooks.isNotEmpty) {
-                      debugPrint('errorbooks: ${books[i]}');
-                      errorbooks.add(books[i]);
-                      continue;
-                    }
-                    registbooks.add({
-                      'book_id': books[i]['id'],
-                      'user_id': Supabase.instance.client.auth.currentUser?.id,
-                      //あとで調整可能にします
-                      'due_at': DateTime.now()
-                          .add(Duration(days: 14))
-                          .toIso8601String(),
-                    });
-                  }
-                  await rentBooks(registbooks, errorbooks, context);
-                },
-                child: const Text('借りる')),
+
+          // 借りるボタン
+          Positioned(
+            bottom: 20,
+            left: 16,
+            right: 16,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // キャンセルボタン
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      context.go('/user/rent/scanner');
+                    },
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: const BorderSide(color: Colors.grey),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text(
+                      '戻って本を追加/削除',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // 確定ボタン
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      final List<Map<String, dynamic>> registbooks = [];
+                      for (int i = 0; i < books.length; i++) {
+                        debugPrint('books[$i]: ${books[i]}');
+                        final badbooks = await Supabase.instance.client
+                            .from('rent')
+                            .select('id')
+                            .eq('book_id', books[i]['id'])
+                            .not('rent_state', 'is', '完了');
+                        if (badbooks.isNotEmpty) {
+                          debugPrint('errorbooks: ${books[i]}');
+                          errorbooks.add(books[i]);
+                          continue;
+                        }
+                        registbooks.add({
+                          'book_id': books[i]['id'],
+                          'user_id':
+                              Supabase.instance.client.auth.currentUser?.id,
+                          //あとで調整可能にします
+                          'due_at': DateTime.now()
+                              .add(const Duration(days: 14))
+                              .toIso8601String(),
+                        });
+                      }
+                      await rentBooks(registbooks, errorbooks, context);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4CAF50),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 4,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.check, size: 20),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${books.length}冊の本を借りる',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
