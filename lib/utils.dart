@@ -398,6 +398,10 @@ final router = GoRouter(
     GoRoute(
         path: '/user/return/process',
         builder: (_, __) => const ReturnPictureScreen()),
+    GoRoute(
+      path: '/user/return/damage',
+      builder: (_, __) => ReturnDamageScreen(),
+    ),
   ],
   observers: [routeObserver],
 );

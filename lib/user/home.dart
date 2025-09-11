@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pocket_reception/utils.dart';
+import 'package:go_router/go_router.dart';
 
 class UserHomeScreen extends StatelessWidget {
   const UserHomeScreen({super.key});
@@ -8,7 +9,7 @@ class UserHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: appBar(context, const Text('借りている本')) as PreferredSizeWidget,
+      appBar: appBar(context, Text('借りている本')) as PreferredSizeWidget,
       body: Container(
         color: const Color(0xFF4CAF50).withValues(alpha: 0.05),
         child: SingleChildScrollView(
@@ -102,13 +103,28 @@ class UserHomeScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    Text(
-                      '${books.length}冊',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF4CAF50),
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          '${books.length}冊',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF4CAF50),
+                          ),
+                        ),
+                        FutureBuilder(
+                          future: _getReturnedBooks(books),
+                          builder: (context, returnedBooks) {
+                            if (!returnedBooks.hasData) {
+                              return const SizedBox.shrink();
+                            }
+                            return Text(
+                              '処理中:${returnedBooks.data?.length}冊',
+                            );
+                          },
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -117,13 +133,193 @@ class UserHomeScreen extends StatelessWidget {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemBuilder: (context, index) {
-                  return myBookList(books[index]);
+                  return GestureDetector(
+                    onTap: () {
+                      _showBookDetails(books[index], context);
+                    },
+                    child: Card(
+                      margin: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      elevation: 2,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                            color:
+                                const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+                      ),
+                      child: SizedBox(
+                        height: 120,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          children: [
+                            // 本の画像
+                            Padding(
+                              padding: EdgeInsets.all(12),
+                              child: SizedBox(
+                                width: 76,
+                                height: 96,
+                                child: Image.network(
+                                    proxiedUrl(books[index]['thumbnail'])),
+                              ),
+                            ),
+                            // 本の情報
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          books[index]['title'] ?? '',
+                                          style: const TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 1,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          (books[index]['authors'] as List?)
+                                                  ?.join(', ') ??
+                                              '',
+                                          style: TextStyle(
+                                              fontSize: 14,
+                                              color: Colors.grey[600]),
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 1,
+                                        ),
+                                      ],
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF4CAF50)
+                                            .withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.access_time,
+                                              size: 16,
+                                              color: Color(0xFF4CAF50)),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '返却期限: ${DateTime.now().add(Duration(days: 14)).toLocal().toString().split(' ')[0]}',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: Color(0xFF4CAF50),
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
                 },
                 itemCount: books.length,
               ),
             ],
           );
         });
+  }
+
+  Future<List<Map<String, dynamic>>> _getReturnedBooks(
+      List<Map<String, dynamic>> books) async {
+    final res = await Supabase.instance.client
+        .from('rent')
+        .select('*, book:book_id(*)') // book を入れ子で取得
+        .eq('user_id', books[0]['user_id'])
+        .not('rent_state', 'is', '完了')
+        .not('returned_at', 'is', null);
+    return List<Map<String, dynamic>>.from(res as List);
+  }
+
+  Future<void> _showBookDetails(
+      Map<String, dynamic> book, BuildContext context) async {
+    final url = proxiedUrl(book['thumbnail'] ?? '');
+    final authors = book['authors'] as List? ?? [];
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(book['title'] ?? '不明なタイトル'),
+        content: SingleChildScrollView(
+          child: Column(
+            children: [
+              Image.network(url),
+              Text('タイトル: ${book['title'] ?? '不明なタイトル'}'),
+              Text('著者: ${authors.join(', ')}'),
+              Text('出版社: ${book['publisher'] ?? '不明な出版社'}'),
+              Text('出版日: ${book['publication_date'] ?? '不明な出版日'}'),
+              Text('ISBN13: ${book['isbn13'] ?? '不明なISBN13'}'),
+              Text('ISBN10: ${book['isbn10'] ?? '不明なISBN10'}'),
+              TextButton(
+                onPressed: () {
+                  _showLostApplication(book, context);
+                },
+                child: const Text('紛失申請する'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showLostApplication(
+      Map<String, dynamic> book, BuildContext context) async {
+    showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: const Text('紛失申請'),
+              content: const Text('紛失申請をしますか？'),
+              actions: [
+                TextButton(
+                    onPressed: () {
+                      context.pop();
+                      context.pop();
+                    },
+                    child: const Text('キャンセル')),
+                TextButton(
+                    onPressed: () async {
+                      Map<String, dynamic> bookRequest = {
+                        'damage': '紛失',
+                      };
+                      try {
+                        await Supabase.instance.client.from('rent').update({
+                          'break_request': bookRequest,
+                        }).eq('id', book['id']);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('紛失申請が完了しました')),
+                        );
+                      } catch (e) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('紛失申請に失敗しました: $e')),
+                        );
+                      } finally {
+                        context.pop();
+                        context.pop();
+                      }
+                    },
+                    child: const Text('紛失申請する')),
+              ],
+            ));
   }
 
   Future<List<Map<String, dynamic>>> _loadRentedBooks() async {
@@ -134,7 +330,8 @@ class UserHomeScreen extends StatelessWidget {
         .from('rent')
         .select('*, book:book_id(*)') // book を入れ子で取得
         .eq('user_id', uid)
-        .isFilter('returned_at', null);
+        .isFilter('returned_at', null)
+        .isFilter('break_request', null);
     debugPrint('rows: $rows');
 
     return List<Map<String, dynamic>>.from(rows as List);

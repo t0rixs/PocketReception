@@ -69,6 +69,47 @@ class ReturnScreen extends StatelessWidget {
     return returnBookTile(row, context, title, thumbnail, dueAt, daysLeft);
   }
 
+  Widget confirmationScreen(BuildContext context, Map<String, dynamic> row) {
+    final provider = Provider.of<ReturnProvider>(context, listen: false);
+    return AlertDialog(
+      title: const Text('返却の前に確認してください'),
+      content: const SizedBox(
+          width: 360,
+          height: 160,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Text('・本の外装やページに傷や汚れはないか'),
+              Text('・本のページに滲みや破れ、マーカーはないか'),
+              Text('・栞などの異物を挟んでいないか'),
+              Text('もし問題があれば、破損申請を押してください'),
+            ],
+          )),
+      actions: [
+        ElevatedButton(
+            onPressed: () async {
+              final dueStr = row['due_at']?.toString();
+              final DateTime? dueAt = (dueStr != null && dueStr.isNotEmpty)
+                  ? DateTime.tryParse(dueStr)
+                  : null;
+              final daysLeft = dueAt?.difference(DateTime.now()).inDays;
+              await provider.setWillReturnBook(row, row['book']?['title'] ?? '',
+                  row['book']?['thumbnail'] ?? '', dueAt, daysLeft);
+              context.pop();
+              context.go('/user/return/damage');
+            },
+            child: const Text('破損申請')),
+        ElevatedButton(
+            onPressed: () {
+              context.pop();
+              context.push('/user/return/process');
+            },
+            child: const Text('OK')),
+      ],
+    );
+  }
+
   Widget returnBookTile(Map<String, dynamic> row, BuildContext context,
       String title, String thumbnail, DateTime? dueAt, int? daysLeft) {
     return GestureDetector(
@@ -76,7 +117,9 @@ class ReturnScreen extends StatelessWidget {
         await Provider.of<ReturnProvider>(context, listen: false).setProcess(1);
         await Provider.of<ReturnProvider>(context, listen: false)
             .setWillReturnBook(row, title, thumbnail, dueAt, daysLeft);
-        context.push('/user/return/process', extra: row);
+        showDialog(
+            context: context,
+            builder: (context) => confirmationScreen(context, row));
       },
       child: Card(
         margin: const EdgeInsets.all(8),
@@ -454,5 +497,146 @@ class _CameraPreviewWidgetState extends State<CameraPreviewWidget> {
     final resized = img.copyResize(cropped,
         width: 600, height: (600 * 1.414).toInt()); // 最終サイズ
     return Uint8List.fromList(img.encodeJpg(resized, quality: 90));
+  }
+}
+
+class ReturnDamageScreen extends StatefulWidget {
+  ReturnDamageScreen({super.key});
+
+  @override
+  State<ReturnDamageScreen> createState() => _ReturnDamageScreenState();
+}
+
+class _ReturnDamageScreenState extends State<ReturnDamageScreen> {
+  @override
+  Widget build(BuildContext context) {
+    final provider = Provider.of<ReturnProvider>(context, listen: false);
+    String reason = '';
+    String where = '';
+    List<String> damege_type = ['破れ', '滲み', '書き込み', 'その他'];
+    String damage = '';
+    final book = provider.willReturnBook['book'];
+    debugPrint('book[thumbnail]: ${book?['thumbnail']}');
+    final url = proxiedUrl(book?['thumbnail'] ?? '');
+
+    return Scaffold(
+      appBar: appBar(context, const Text('破損申請')) as PreferredSizeWidget,
+      body: Column(
+        children: [
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            elevation: 2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                  color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+            ),
+            child: SizedBox(
+              height: 120,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  // 本の画像
+                  Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox(
+                      height: 96,
+                      child: Image.network(url),
+                    ),
+                  ),
+                  // 本の情報
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                book?['title'] ?? '',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                (book?['authors'] as List?)?.join(', ') ?? '',
+                                style: TextStyle(
+                                    fontSize: 14, color: Colors.grey[600]),
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text('破損種類'),
+          DropdownButton(
+            items: damege_type
+                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                .toList(),
+            onChanged: (value) {
+              damage = value ?? '破れ';
+            },
+          ),
+          (damage != 'その他')
+              ? TextField(
+                  onChanged: (value) {
+                    damage = value;
+                  },
+                  decoration: InputDecoration(labelText: '破損内容を簡単に教えてください'),
+                )
+              : const SizedBox.shrink(),
+          const SizedBox(height: 8),
+          const Text('破損箇所'),
+          TextField(
+            onChanged: (value) {
+              where = value;
+            },
+            decoration: InputDecoration(labelText: '破損箇所'),
+          ),
+          const SizedBox(height: 8),
+          const Text('破損理由'),
+          TextField(
+            onChanged: (value) {
+              reason = value;
+            },
+            decoration: InputDecoration(labelText: '破損理由'),
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton(
+            onPressed: () async {
+              final c = Supabase.instance.client;
+              final Map<String, dynamic> damageInfo = {
+                "reason": reason,
+                "where": where,
+                "damage": damage,
+              };
+              await c
+                  .from('rent')
+                  .update({'returned_at': DateTime.now().toIso8601String()}).eq(
+                      'id', book?['id']);
+              await c
+                  .from('rent')
+                  .update({'break_request': damageInfo}).eq('id', book?['id']);
+            },
+            child: const Text('申請'),
+          ),
+        ],
+      ),
+    );
   }
 }
