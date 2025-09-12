@@ -33,12 +33,95 @@ class ReturnScreen extends StatelessWidget {
         final rows = snapshot.data ?? [];
         return Scaffold(
             appBar: bar,
-            body: ListView.builder(
-              itemCount: rows.length,
-              itemBuilder: (context, i) => _returnBookTile(rows[i], context),
+            backgroundColor: const Color(0xFFF5F5F5),
+            body: Column(
+              children: [
+                // ヘッダーセクション
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF2196F3), Color(0xFF1976D2)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.library_books,
+                        color: Colors.white,
+                        size: 32,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        '返却する本を選択',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${rows.length}冊の本が貸し出し中です',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 本リスト
+                Expanded(
+                  child: rows.isEmpty
+                      ? _buildEmptyState()
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: rows.length,
+                          itemBuilder: (context, i) =>
+                              _returnBookTile(rows[i], context),
+                        ),
+                ),
+              ],
             ),
             bottomNavigationBar: bottomBar(context, 2));
       },
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.library_books_outlined,
+            size: 80,
+            color: Colors.grey[400],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            '貸し出し中の本はありません',
+            style: TextStyle(
+              fontSize: 18,
+              color: Colors.grey[600],
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '本を借りるとここに表示されます',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey[500],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -71,47 +154,195 @@ class ReturnScreen extends StatelessWidget {
 
   Widget confirmationScreen(BuildContext context, Map<String, dynamic> row) {
     final provider = Provider.of<ReturnProvider>(context, listen: false);
-    return AlertDialog(
-      title: const Text('返却の前に確認してください'),
-      content: const SizedBox(
-          width: 360,
-          height: 160,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              Text('・本の外装やページに傷や汚れはないか'),
-              Text('・本のページに滲みや破れ、マーカーはないか'),
-              Text('・栞などの異物を挟んでいないか'),
-              Text('もし問題があれば、破損申請を押してください'),
-            ],
-          )),
-      actions: [
-        ElevatedButton(
-            onPressed: () async {
-              final dueStr = row['due_at']?.toString();
-              final DateTime? dueAt = (dueStr != null && dueStr.isNotEmpty)
-                  ? DateTime.tryParse(dueStr)
-                  : null;
-              final daysLeft = dueAt?.difference(DateTime.now()).inDays;
-              await provider.setWillReturnBook(row, row['book']?['title'] ?? '',
-                  row['book']?['thumbnail'] ?? '', dueAt, daysLeft);
-              context.pop();
-              context.go('/user/return/damage');
-            },
-            child: const Text('破損申請')),
-        ElevatedButton(
-            onPressed: () {
-              context.pop();
-              context.push('/user/return/process');
-            },
-            child: const Text('OK')),
-      ],
+    return Dialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // ヘッダー
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2196F3).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.checklist,
+                    color: Color(0xFF2196F3),
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    '返却の前に確認してください',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF2E2E2E),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+
+            // 注意事項
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF3E0),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFFFF9800).withValues(alpha: 0.3),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.info_outline,
+                        color: Color(0xFFFF9800),
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        '以下の項目を確認してください',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFFF9800),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _buildCheckItem('本の外装やページに傷や汚れはないか'),
+                  _buildCheckItem('本のページに滲みや破れ、マーカーはないか'),
+                  _buildCheckItem('栞などの異物を挟んでいないか'),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'もし問題があれば、破損申請を押してください',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFE65100),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // ボタン
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final dueStr = row['due_at']?.toString();
+                      final DateTime? dueAt =
+                          (dueStr != null && dueStr.isNotEmpty)
+                              ? DateTime.tryParse(dueStr)
+                              : null;
+                      final daysLeft = dueAt?.difference(DateTime.now()).inDays;
+                      await provider.setWillReturnBook(
+                          row,
+                          row['book']?['title'] ?? '',
+                          row['book']?['thumbnail'] ?? '',
+                          dueAt,
+                          daysLeft);
+                      context.pop();
+                      context.push('/user/return/damage');
+                    },
+                    icon: const Icon(Icons.report_problem, size: 18),
+                    label: const Text('破損申請'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFF44336),
+                      side: const BorderSide(color: Color(0xFFF44336)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      context.pop();
+                      context.push('/user/return/process');
+                    },
+                    icon: const Icon(Icons.check_circle, size: 18),
+                    label: const Text('問題なし'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4CAF50),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCheckItem(String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.check_box_outline_blank,
+            color: Color(0xFFFF9800),
+            size: 16,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 13,
+                color: Color(0xFF2E2E2E),
+                height: 1.3,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget returnBookTile(Map<String, dynamic> row, BuildContext context,
       String title, String thumbnail, DateTime? dueAt, int? daysLeft) {
+    // 期限切れ判定
+    final isOverdue = daysLeft != null && daysLeft < 0;
+    final isDueSoon = daysLeft != null && daysLeft <= 3 && daysLeft >= 0;
+
     return GestureDetector(
       onTap: () async {
         await Provider.of<ReturnProvider>(context, listen: false).setProcess(1);
@@ -121,57 +352,175 @@ class ReturnScreen extends StatelessWidget {
             context: context,
             builder: (context) => confirmationScreen(context, row));
       },
-      child: Card(
-        margin: const EdgeInsets.all(8),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Container(
-                width: 80,
-                height: 120,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(4),
-                  color: Colors.grey[300],
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        child: Card(
+          elevation: 2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                // サムネイル
+                Container(
+                  width: 80,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    color: Colors.grey[200],
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: thumbnail.isNotEmpty
+                        ? Image.network(
+                            proxiedUrl(thumbnail),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Icon(
+                              Icons.book,
+                              color: Color(0xFF757575),
+                              size: 32,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.book,
+                            color: Color(0xFF757575),
+                            size: 32,
+                          ),
+                  ),
                 ),
-                child: Image.network(proxiedUrl(thumbnail), fit: BoxFit.cover),
-              ),
+                const SizedBox(width: 16),
+
+                // 本情報
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // タイトル
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF2E2E2E),
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+
+                      // 著者
+                      Text(
+                        row['book']?['authors']?.join(', ') ?? '',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF757575),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 12),
+
+                      // 期限ステータス
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: isOverdue
+                              ? const Color(0xFFF44336).withValues(alpha: 0.1)
+                              : isDueSoon
+                                  ? const Color(0xFFFF9800)
+                                      .withValues(alpha: 0.1)
+                                  : const Color(0xFF4CAF50)
+                                      .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isOverdue
+                                ? const Color(0xFFF44336).withValues(alpha: 0.3)
+                                : isDueSoon
+                                    ? const Color(0xFFFF9800)
+                                        .withValues(alpha: 0.3)
+                                    : const Color(0xFF4CAF50)
+                                        .withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isOverdue
+                                  ? Icons.warning
+                                  : isDueSoon
+                                      ? Icons.schedule
+                                      : Icons.check_circle,
+                              size: 14,
+                              color: isOverdue
+                                  ? const Color(0xFFF44336)
+                                  : isDueSoon
+                                      ? const Color(0xFFFF9800)
+                                      : const Color(0xFF4CAF50),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isOverdue
+                                  ? '期限切れ ${-daysLeft!}日'
+                                  : isDueSoon
+                                      ? '期限まで${daysLeft}日'
+                                      : dueAt != null
+                                          ? '期限まで${daysLeft}日'
+                                          : '期限未設定',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: isOverdue
+                                    ? const Color(0xFFF44336)
+                                    : isDueSoon
+                                        ? const Color(0xFFFF9800)
+                                        : const Color(0xFF4CAF50),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // 返却予定日
+                      Text(
+                        '返却予定日: ${dueAt != null ? dueAt.toLocal().toIso8601String().split('T').first : '-'}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF757575),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 返却アイコン
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2196F3).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward_ios,
+                    color: Color(0xFF2196F3),
+                    size: 16,
+                  ),
+                ),
+              ],
             ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                  Text(
-                    row['book']?['authors']?.join(', ') ?? '',
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    dueAt != null ? '返却期限まであと${daysLeft}日' : '返却期限未設定',
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                  Text(
-                    '返却予定日: ' +
-                        (dueAt != null
-                            ? dueAt.toLocal().toIso8601String().split('T').first
-                            : '-'),
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                ],
-              ),
-            )
-          ],
+          ),
         ),
       ),
     );
@@ -195,6 +544,128 @@ class _CameraPreviewWidgetState extends State<CameraPreviewWidget> {
   CameraController? _controller;
   late final Future<void> _initFuture;
   bool _isProcessing = false;
+
+  String _getCurrentStepTitle(int process) {
+    switch (process) {
+      case 1:
+        return '表紙を撮影';
+      case 2:
+        return '裏表紙を撮影';
+      case 3:
+        return '棚位置を撮影';
+      default:
+        return '撮影中';
+    }
+  }
+
+  String _getCurrentStepDescription(int process) {
+    switch (process) {
+      case 1:
+        return '本の表紙をカメラに収めて撮影してください';
+      case 2:
+        return '本の裏表紙をカメラに収めて撮影してください';
+      case 3:
+        return '本をしまう棚の位置を撮影してください';
+      default:
+        return '撮影してください';
+    }
+  }
+
+  Widget _buildProgressIndicator(int currentProcess) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // プログレスバー
+          Row(
+            children: List.generate(3, (index) {
+              final step = index + 1;
+              final isCompleted = step < currentProcess;
+              final isCurrent = step == currentProcess;
+
+              return Expanded(
+                child: Row(
+                  children: [
+                    // ステップサークル
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isCompleted
+                            ? const Color(0xFF4CAF50)
+                            : isCurrent
+                                ? const Color(0xFF2196F3)
+                                : Colors.grey[300],
+                      ),
+                      child: Center(
+                        child: isCompleted
+                            ? const Icon(
+                                Icons.check,
+                                color: Colors.white,
+                                size: 16,
+                              )
+                            : Text(
+                                '$step',
+                                style: TextStyle(
+                                  color: isCurrent
+                                      ? Colors.white
+                                      : Colors.grey[600],
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+                    ),
+                    // 接続線
+                    if (index < 2)
+                      Expanded(
+                        child: Container(
+                          height: 2,
+                          color: step < currentProcess
+                              ? const Color(0xFF4CAF50)
+                              : Colors.grey[300],
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 16),
+
+          // 現在のステップ情報
+          Text(
+            _getCurrentStepTitle(currentProcess),
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF2E2E2E),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _getCurrentStepDescription(currentProcess),
+            style: const TextStyle(
+              fontSize: 14,
+              color: Color(0xFF757575),
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -237,6 +708,236 @@ class _CameraPreviewWidgetState extends State<CameraPreviewWidget> {
     });
 
     try {
+      if (context.read<ReturnProvider>().process == 2) {
+        final url = await Supabase.instance.client.storage
+            .from('public_bucket')
+            .getPublicUrl('material/book_label.png');
+        showDialog(
+            context: context,
+            builder: (context) {
+              return Dialog(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // ヘッダー
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF9800)
+                                  .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.inventory_2,
+                              color: Color(0xFFFF9800),
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Text(
+                              '本の収納について',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF2E2E2E),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      // 注意メッセージ
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF3E0),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color:
+                                const Color(0xFFFF9800).withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.info_outline,
+                              color: Color(0xFFFF9800),
+                              size: 20,
+                            ),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Text(
+                                '本の背表紙にある分類ラベルを確認して、正しい棚に収納してください',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Color(0xFFE65100),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // 分類指標画像
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFE0E0E0),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              height: 200,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                color: Colors.grey[100],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(
+                                  url,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Container(
+                                    color: Colors.grey[200],
+                                    child: const Center(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.inventory_2,
+                                            color: Color(0xFF757575),
+                                            size: 48,
+                                          ),
+                                          SizedBox(height: 8),
+                                          Text(
+                                            '分類指標画像',
+                                            style: TextStyle(
+                                              color: Color(0xFF757575),
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              '↑ この分類ラベルを参考に正しい棚に収納',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF757575),
+                                fontStyle: FontStyle.italic,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // ステップ説明
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8F5E8),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color:
+                                const Color(0xFF4CAF50).withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.arrow_forward,
+                                  color: Color(0xFF4CAF50),
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 8),
+                                const Text(
+                                  '撮影の手順',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF4CAF50),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              '1. 本の背表紙の分類ラベルを確認\n'
+                              '2. その分類に合う棚の位置を探す\n'
+                              '3. 本を正しい位置に収納する\n'
+                              '4. 棚の位置を撮影する',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF2E7D32),
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+
+                      // OKボタン
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                          },
+                          icon: const Icon(Icons.check, size: 18),
+                          label: const Text('理解しました'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF4CAF50),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            elevation: 2,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            });
+      }
       final row = context.read<ReturnProvider>().willReturnBook;
       final image = await _controller!.takePicture();
       final Uint8List bytes = await image.readAsBytes();
@@ -307,47 +1008,226 @@ class _CameraPreviewWidgetState extends State<CameraPreviewWidget> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('撮影確認'),
-        content: SizedBox(
-          height: 600, // ここで高さを指定
-          width: double.maxFinite,
+      barrierDismissible: false,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (int i = 1; i <= 3; i++) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 120,
-                      child: Image.network(c.storage
-                          .from('public_bucket')
-                          .getPublicUrl(
-                              'user/${c.auth.currentUser?.id}/${row['id']}/process$i.jpg?v=${DateTime.now().millisecondsSinceEpoch}')),
+              // ヘッダー
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    Text(i == 1
-                        ? '表紙'
-                        : i == 2
-                            ? '裏表紙'
-                            : '収納場所'),
+                    child: const Icon(
+                      Icons.check_circle,
+                      color: Color(0xFF4CAF50),
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      '撮影確認',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF2E2E2E),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // 注意メッセージ
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE3F2FD),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFF2196F3).withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.info_outline,
+                      color: Color(0xFF2196F3),
+                      size: 20,
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        '撮影した画像を確認して、問題なければ送信してください',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF1976D2),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-              ],
-              GestureDetector(
-                onTap: () async {
-                  debugPrint('row: ${row['id']}');
-                  await Supabase.instance.client.from('rent').update({
-                    'returned_at': DateTime.now().toIso8601String()
-                  }).eq('id', row['id']);
-                  Provider.of<ReturnProvider>(context, listen: false)
-                      .setProcess(0);
-                  Provider.of<ReturnProvider>(context, listen: false)
-                      .clearWillReturnBook();
-                  context.go(
-                      '/user/return?ts=${DateTime.now().millisecondsSinceEpoch}');
-                },
-                child: const Text('OK'),
+              ),
+              const SizedBox(height: 20),
+
+              // 画像プレビュー
+              Container(
+                height: 400,
+                child: ListView(
+                  children: [
+                    for (int i = 1; i <= 3; i++) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color:
+                                const Color(0xFF4CAF50).withValues(alpha: 0.2),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 80,
+                              height: 100,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                color: Colors.grey[200],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(
+                                  c.storage.from('public_bucket').getPublicUrl(
+                                      'user/${c.auth.currentUser?.id}/${row['id']}/process$i.jpg?v=${DateTime.now().millisecondsSinceEpoch}'),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      const Icon(
+                                    Icons.image,
+                                    color: Color(0xFF757575),
+                                    size: 32,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF4CAF50)
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      i == 1
+                                          ? '表紙'
+                                          : i == 2
+                                              ? '裏表紙'
+                                              : '棚位置',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF4CAF50),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    i == 1
+                                        ? '本の表紙の画像'
+                                        : i == 2
+                                            ? '本の裏表紙の画像'
+                                            : '本をしまう棚の位置',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      color: Color(0xFF2E2E2E),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.check_circle,
+                              color: Color(0xFF4CAF50),
+                              size: 20,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // ボタン
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text('キャンセル'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () async {
+                        Navigator.of(context).pop();
+                        debugPrint('row: ${row['id']}');
+                        await Supabase.instance.client.from('rent').update({
+                          'returned_at': DateTime.now().toIso8601String()
+                        }).eq('id', row['id']);
+                        Provider.of<ReturnProvider>(context, listen: false)
+                            .setProcess(0);
+                        Provider.of<ReturnProvider>(context, listen: false)
+                            .clearWillReturnBook();
+                        context.go(
+                            '/user/return?ts=${DateTime.now().millisecondsSinceEpoch}');
+                      },
+                      icon: const Icon(Icons.send, size: 18),
+                      label: const Text('送信'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF4CAF50),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 2,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -363,17 +1243,15 @@ class _CameraPreviewWidgetState extends State<CameraPreviewWidget> {
     final title = row['book']?['title'] ?? '';
     final authors = row['book']?['authors']?.join(', ') ?? '';
     final thumbnail = row['book']?['thumbnail'] ?? '';
-    final label = returnP.process == 1
-        ? '表紙'
-        : returnP.process == 2
-            ? '裏表紙'
-            : '収納場所';
+    final currentProcess = returnP.process;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('$labelを撮影'),
-        backgroundColor: Colors.black,
+        title: Text(_getCurrentStepTitle(currentProcess)),
+        backgroundColor: const Color(0xFF2196F3),
         foregroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
       ),
       body: FutureBuilder<void>(
         future: _initFuture,
@@ -384,85 +1262,168 @@ class _CameraPreviewWidgetState extends State<CameraPreviewWidget> {
           if (snapshot.hasError) {
             return Center(child: Text('初期化エラー: ${snapshot.error}'));
           }
-          return Stack(
+          return Column(
             children: [
-              Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: SizedBox(
-                      width: 300,
-                      height: 300 * 1.414,
-                      child: CameraPreview(_controller!),
-                    ),
+              // プログレスバー
+              _buildProgressIndicator(currentProcess),
+
+              // カメラプレビュー
+              Expanded(
+                child: Container(
+                  margin: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
-                  Center(
-                    child: Column(
-                      children: [
-                        ElevatedButton(
-                          onPressed: _isProcessing ? null : _takePicture,
-                          child: _isProcessing
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Text('撮影する'),
-                        ),
-                        const SizedBox(height: 16),
-                        Text('返却する本'),
-                        Card(
-                          child: Row(
-                            children: [
-                              Image.network(proxiedUrl(thumbnail)),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      title,
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
-                                    ),
-                                    Text(
-                                      authors,
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (_isProcessing)
-                Container(
-                  color: Colors.black.withOpacity(0.5),
-                  child: const Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircularProgressIndicator(
-                          color: Colors.white,
-                        ),
-                        SizedBox(height: 16),
-                        Text(
-                          '処理中...',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: CameraPreview(_controller!),
                   ),
                 ),
+              ),
+
+              // 撮影ボタンと本情報
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 8,
+                      offset: const Offset(0, -2),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    // 撮影ボタン
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _isProcessing ? null : _takePicture,
+                        icon: _isProcessing
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white),
+                                ),
+                              )
+                            : const Icon(Icons.camera_alt),
+                        label: Text(
+                          _isProcessing ? '撮影中...' : '撮影する',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2196F3),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 返却する本の情報
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F5F5),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFF2196F3).withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 60,
+                            height: 80,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              color: Colors.grey[200],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: thumbnail.isNotEmpty
+                                  ? Image.network(
+                                      proxiedUrl(thumbnail),
+                                      fit: BoxFit.cover,
+                                      errorBuilder:
+                                          (context, error, stackTrace) =>
+                                              const Icon(
+                                        Icons.book,
+                                        color: Color(0xFF757575),
+                                        size: 24,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.book,
+                                      color: Color(0xFF757575),
+                                      size: 24,
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  '返却する本',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF757575),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  title,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF2E2E2E),
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (authors.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    authors,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      color: Color(0xFF757575),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           );
         },
@@ -521,45 +1482,14 @@ class _ReturnDamageScreenState extends State<ReturnDamageScreen> {
     final url = proxiedUrl(book?['thumbnail'] ?? '');
 
     return Scaffold(
-      appBar: appBar(context, const Text('破損申請')) as PreferredSizeWidget,
+      appBar: appBar(context, const Text('破損申請'), leading: true)
+          as PreferredSizeWidget,
       backgroundColor: const Color(0xFF4CAF50).withValues(alpha: 0.05),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ヘッダー情報
-            Container(
-              margin: const EdgeInsets.only(bottom: 20),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.orange.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.warning_outlined,
-                    color: Colors.orange,
-                    size: 24,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      '返却する本に破損がある場合は、こちらから申請してください',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.orange[700],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
             // 本の情報カード
             Card(
               margin: const EdgeInsets.only(bottom: 24),
@@ -814,7 +1744,7 @@ class _ReturnDamageScreenState extends State<ReturnDamageScreen> {
                         {'break_request': damageInfo}).eq('id', book?['id']);
                     await c
                         .from('rent')
-                        .update({'rent_state': '自己申告'}).eq('id', book?['id']);
+                        .update({'rent_state': '自己申告'}).eq('id', book['id']);
 
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(

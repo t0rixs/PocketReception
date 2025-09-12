@@ -45,7 +45,7 @@ Widget rentBookListWithCancel(Map<String, dynamic> book, BuildContext context) {
             ),
           ),
           // 本の画像
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(12),
             child: SizedBox(
               width: 76,
@@ -54,7 +54,8 @@ Widget rentBookListWithCancel(Map<String, dynamic> book, BuildContext context) {
                 decoration: BoxDecoration(
                   color: Color(0xFF4CAF50),
                 ),
-                child: Icon(Icons.book, color: Colors.white, size: 32),
+                child: Image.network(proxiedUrl(book['thumbnail']),
+                    fit: BoxFit.cover),
               ),
             ),
           ),
@@ -134,7 +135,7 @@ Widget rentBookListFinal(Map<String, dynamic> book) {
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
           // 本の画像
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(12),
             child: SizedBox(
               width: 76,
@@ -143,7 +144,8 @@ Widget rentBookListFinal(Map<String, dynamic> book) {
                 decoration: BoxDecoration(
                   color: Color(0xFF4CAF50),
                 ),
-                child: Icon(Icons.book, color: Colors.white, size: 32),
+                child: Image.network(proxiedUrl(book['thumbnail']),
+                    fit: BoxFit.cover),
               ),
             ),
           ),
@@ -350,8 +352,7 @@ final router = GoRouter(
       routes: [
         GoRoute(path: '/lib', builder: (_, __) => const CollectionPage()),
         GoRoute(path: '/lib/rent', builder: (_, __) => const LibraryRentPage()),
-        GoRoute(
-            path: '/lib/return', builder: (_, __) => const LibraryReturnPage()),
+        GoRoute(path: '/lib/return', builder: (_, __) => LibraryReturnPage()),
         GoRoute(path: '/lib/lost', builder: (_, __) => const LibraryLostPage()),
         GoRoute(path: '/lib/entry', builder: (_, __) => EntryPage()),
         GoRoute(
@@ -365,6 +366,12 @@ final router = GoRouter(
           builder: (_, state) {
             return LibraryReturnProcessPage(
                 rentbook: state.extra as Map<String, dynamic>);
+          },
+        ),
+        GoRoute(
+          path: '/lib/return/report',
+          builder: (_, state) {
+            return LibraryReport(rentbook: state.extra as Map<String, dynamic>);
           },
         ),
       ],
@@ -1153,9 +1160,17 @@ class _RentTableState extends State<RentTable> {
   }
 }
 
-Widget appBar(BuildContext context, Text title) {
+Widget appBar(BuildContext context, Text title, {bool leading = false}) {
   return AppBar(
     title: title,
+    leading: leading
+        ? IconButton(
+            onPressed: () {
+              context.pop();
+            },
+            icon: const Icon(Icons.arrow_back),
+          )
+        : null,
     centerTitle: true,
     elevation: 0,
     backgroundColor: Colors.white,

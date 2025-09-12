@@ -52,6 +52,7 @@ class _LostTableState extends State<LostTable> {
           ''')
           .eq('book.owner_id', currentUser!.id)
           .not('break_request', 'is', null)
+          .neq('rent_state', '保留')
           .neq('break_request->>treatment', '弁償請求')
           .neq('break_request->>treatment', '廃棄')
           .neq('break_request->>treatment', '補修')
@@ -63,10 +64,10 @@ class _LostTableState extends State<LostTable> {
             book:book_id(*)
           ''')
           .not('rent_state', 'is', null)
+          .neq('rent_state', '保留')
           .neq('rent_state', '完了')
-          .neq('break_request->>treatment', '弁償請求')
-          .neq('break_request->>treatment', '廃棄')
-          .neq('break_request->>treatment', '補修')
+          .or('break_request->>treatment.is.null,'
+              'break_request->>treatment.not.in.(弁償請求,廃棄,補修)')
           .order('rented_at', ascending: false);
       // responseとresponse2を合体させて一つのリストにする
       final allRecords = [
@@ -268,55 +269,167 @@ class _LostTableState extends State<LostTable> {
       showDialog(
           context: context,
           builder: (context) {
-            return AlertDialog(
-                title: Text('確認'),
-                content: Column(children: [
-                  Text('$titleしますか？'),
-                  Row(children: [
-                    ElevatedButton(
-                        onPressed: () {
-                          context.pop();
-                        },
-                        child: Text('キャンセル')),
-                    ElevatedButton(
-                        onPressed: () async {
-                          final rentdb = Supabase.instance.client.from('rent');
-                          final bookdb = Supabase.instance.client.from('book');
-                          await rentdb.update({
-                            'break_request': {
-                              'treatment': title,
+            return Dialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // ヘッダー
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFFFF9800).withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            title == '補修'
+                                ? Icons.build
+                                : title == '廃棄'
+                                    ? Icons.delete
+                                    : Icons.request_page,
+                            color: const Color(0xFFFF9800),
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            '確認',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF2E2E2E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+
+                    // 注意メッセージ
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF3E0),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFFF9800).withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.info_outline,
+                            color: Color(0xFFFF9800),
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              '$titleしますか？\nこの操作は取り消せません。',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFFE65100),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+
+                    // ボタン
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              context.pop();
                             },
-                          }).eq('id', book['id']);
-                          context.pop();
-                          context.pop();
-                          if (title == '補修') {
-                            await rentdb.update({
-                              '': {
-                                'rent_state': '完了',
-                              },
-                            }).eq('id', book['id']);
-                            context.go(
-                                '/library/collection?ts=${DateTime.now().millisecondsSinceEpoch}');
-                          } else if (title == '廃棄') {
-                            await rentdb.update({
-                              'rent_state': '完了',
-                            }).eq('id', book['id']);
-                            context.go(
-                                '/library/collection?ts=${DateTime.now().millisecondsSinceEpoch}');
-                          } else if (title == '弁償請求') {
-                            await bookdb.delete().eq('id', book['id']);
-                          } else if (title == '弁償請求') {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('弁償機能は未実装です(廃棄として処理します)')),
-                            );
-                            await bookdb.delete().eq('id', book['id']);
-                            context.go(
-                                '/library/collection?ts=${DateTime.now().millisecondsSinceEpoch}');
-                          }
-                        },
-                        child: Text('はい'))
-                  ])
-                ]));
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('キャンセル'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              final rentdb =
+                                  Supabase.instance.client.from('rent');
+                              final bookdb =
+                                  Supabase.instance.client.from('book');
+                              await rentdb.update({
+                                'break_request': {
+                                  'treatment': title,
+                                },
+                              }).eq('id', book['id']);
+                              context.pop();
+                              context.pop();
+                              if (title == '補修') {
+                                await rentdb.update({
+                                  '': {
+                                    'rent_state': '完了',
+                                  },
+                                }).eq('id', book['id']);
+                                context.go(
+                                    '/library/collection?ts=${DateTime.now().millisecondsSinceEpoch}');
+                              } else if (title == '廃棄') {
+                                await rentdb.update({
+                                  'rent_state': '完了',
+                                }).eq('id', book['id']);
+                                context.go(
+                                    '/library/collection?ts=${DateTime.now().millisecondsSinceEpoch}');
+                              } else if (title == '弁償請求') {
+                                await bookdb.delete().eq('id', book['id']);
+                              } else if (title == '弁償請求') {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content: Text('弁償機能は未実装です(廃棄として処理します)')),
+                                );
+                                await bookdb.delete().eq('id', book['id']);
+                                context.go(
+                                    '/library/collection?ts=${DateTime.now().millisecondsSinceEpoch}');
+                              }
+                            },
+                            icon: Icon(
+                              title == '補修'
+                                  ? Icons.build
+                                  : title == '廃棄'
+                                      ? Icons.delete
+                                      : Icons.request_page,
+                              size: 18,
+                            ),
+                            label: Text('はい'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFFF9800),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              elevation: 2,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
           });
     }
 
@@ -482,26 +595,154 @@ class _LostTableState extends State<LostTable> {
                 } else {
                   showDialog(
                     context: context,
-                    builder: (context) => AlertDialog(
-                      title: Text('処置方法'),
-                      content: Row(
-                        children: [
-                          ElevatedButton(
-                              onPressed: () {
-                                _confirm('補修');
-                              },
-                              child: Text('補修')),
-                          ElevatedButton(
-                              onPressed: () {
-                                _confirm('廃棄');
-                              },
-                              child: Text('廃棄')),
-                          ElevatedButton(
-                              onPressed: () {
-                                _confirm('弁償請求');
-                              },
-                              child: Text('弁償請求')),
-                        ],
+                    builder: (context) => Dialog(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Container(
+                        width: 200,
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // ヘッダー
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF4CAF50)
+                                        .withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Icon(
+                                    Icons.assignment,
+                                    color: Color(0xFF4CAF50),
+                                    size: 24,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Text(
+                                    '処置方法',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF2E2E2E),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+
+                            // 説明文
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE8F5E8),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFF4CAF50)
+                                      .withValues(alpha: 0.3),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.info_outline,
+                                    color: Color(0xFF4CAF50),
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  const Expanded(
+                                    child: Text(
+                                      '破損した本の処置方法を選択してください',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Color(0xFF2E7D32),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+
+                            // 処置方法ボタン
+                            Column(
+                              children: [
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () {
+                                      context.pop();
+                                      _confirm('補修');
+                                    },
+                                    icon: const Icon(Icons.build, size: 18),
+                                    label: const Text('補修'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF4CAF50),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      elevation: 2,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () {
+                                      context.pop();
+                                      _confirm('廃棄');
+                                    },
+                                    icon: const Icon(Icons.delete, size: 18),
+                                    label: const Text('廃棄'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFF44336),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      elevation: 2,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () {
+                                      context.pop();
+                                      _confirm('弁償請求');
+                                    },
+                                    icon: const Icon(Icons.request_page,
+                                        size: 18),
+                                    label: const Text('弁償請求'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFFFF9800),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      elevation: 2,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );

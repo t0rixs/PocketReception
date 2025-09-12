@@ -232,8 +232,43 @@ class _BookScannerState extends State<BookScanner>
     }
   }
 
+  bool _snackLock = false;
+
+  Future<void> showSnack(BuildContext ctx, String msg) async {
+    if (_snackLock) return;
+    _snackLock = true;
+    final c =
+        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(msg)));
+    await c.closed; // 閉じるまで待機
+    _snackLock = false;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final availableLibrary =
+        Provider.of<UserProvider>(context, listen: false).availableLibrary;
+    final willrentbooks = context.watch<BookProvider>().willRentBooks;
+    Future<int> _load() async {
+      final uid = await Supabase.instance.client.auth.currentUser?.id;
+      final libremain = await Supabase.instance.client
+          .from('lib_data')
+          .select('max_rent')
+          .eq('user_id', availableLibrary);
+      final bookremain = libremain[0]['max_rent'] as num;
+      final rentbooks = await Supabase.instance.client
+          .from('rent')
+          .select('id')
+          .eq('user_id', uid!)
+          .neq('rent_state', '完了')
+          .isFilter('returned_at', null);
+      final rentcount = rentbooks.length;
+      debugPrint('bookremain: ${bookremain.toInt()} - $rentcount');
+      debugPrint('willrentbooks: ${willrentbooks.length}');
+      debugPrint('snapshot.data: ${bookremain.toInt() - rentcount}');
+
+      return bookremain.toInt() - rentcount - willrentbooks.length;
+    }
+
     // カメラビューの中央に照準を配置
     final centerX = _cameraWidth / 2;
     final centerY = _cameraHeight / 2;
@@ -243,6 +278,7 @@ class _BookScannerState extends State<BookScanner>
       width: _scanWidth,
       height: _scanHeight,
     );
+
     return Scaffold(
       bottomNavigationBar: bottomBar(context, 1),
       appBar: AppBar(
@@ -256,179 +292,201 @@ class _BookScannerState extends State<BookScanner>
       backgroundColor: const Color(0xFF4CAF50).withValues(alpha: 0.05),
       body: Stack(
         children: [
-          Column(
-            children: [
-              // カメラセクション
-              Container(
-                margin: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 8,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: SizedBox(
-                    width: _cameraWidth,
-                    height: _cameraHeight,
-                    child: Stack(
-                      children: [
-                        // カメラビューを全画面表示
-                        SizedBox(
-                          width: double.infinity,
-                          height: double.infinity,
-                          child: MobileScanner(
-                            controller: _controller,
-                            fit: BoxFit.cover,
-                            onDetect: (capture) async {
-                              if (_locked) return;
-
-                              final barcode = capture.barcodes.firstOrNull;
-                              final raw = barcode?.rawValue;
-                              if (raw == null) return;
-
-                              // ISBNのみを拾う（EAN-13=書籍は多くが978/979で始まる）
-                              final digits = raw.replaceAll(RegExp(r'\D'), '');
-                              if (!(digits.startsWith('978') ||
-                                      digits.startsWith('979')) ||
-                                  (digits.length != 13 && digits.length != 10))
-                                return;
-                              try {
-                                final libId = Provider.of<UserProvider>(context,
-                                        listen: false)
-                                    .availableLibrary;
-                                final Map<String, dynamic>? info =
-                                    await serchBook(digits, libId, context);
-                                setState(() {
-                                  _locked = true;
-                                });
-                                if (!context.mounted) {
-                                  _locked = false;
-                                  return;
-                                }
-                                if (info == null) {
-                                  _locked = false;
-                                  errorDialog(context, '該当データなし');
-                                  return;
-                                }
-                                if (!books.any(
-                                  (element) =>
-                                      element['isbn13'] == info['isbn13'],
-                                )) {
-                                  setState(() {
-                                    context
-                                        .read<BookProvider>()
-                                        .addWillRentBooks([info]);
-                                  });
-                                }
-                              } catch (e) {
-                                debugPrint('error: $e');
-                                _locked = false;
-                              } finally {
-                                _locked = false;
-                              }
-                            },
-                          ),
-                        ),
-
-                        IgnorePointer(
-                          child: CustomPaint(
-                            size: Size.infinite,
-                            painter: _CutoutPainter(
-                              roi,
-                              _scanWidth,
-                              _scanHeight,
-                            ),
-                          ),
+          FutureBuilder(
+            future: _load(),
+            initialData: 0,
+            builder: (context, snapshot) {
+              debugPrint('snapshot.data: ${snapshot.data}');
+              return Column(
+                children: [
+                  // カメラセクション
+                  Container(
+                    margin: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.1),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
-                  ),
-                ),
-              ),
-
-              // 本の件数表示
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: books.isEmpty
-                      ? Colors.grey.withValues(alpha: 0.1)
-                      : const Color(0xFF4CAF50).withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: books.isEmpty
-                        ? Colors.grey.withValues(alpha: 0.2)
-                        : const Color(0xFF4CAF50).withValues(alpha: 0.2),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      books.isEmpty ? Icons.search : Icons.book_outlined,
-                      color:
-                          books.isEmpty ? Colors.grey : const Color(0xFF4CAF50),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      books.isEmpty
-                          ? 'バーコードをスキャンしてください'
-                          : '${books.length}件の本が見つかりました',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: books.isEmpty
-                            ? Colors.grey[600]
-                            : const Color(0xFF4CAF50),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // 本のリスト
-              Expanded(
-                child: books.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: SizedBox(
+                        width: _cameraWidth,
+                        height: _cameraHeight,
+                        child: Stack(
                           children: [
-                            Icon(
-                              Icons.qr_code_scanner,
-                              size: 64,
-                              color: Colors.grey[400],
+                            // カメラビューを全画面表示
+                            SizedBox(
+                              width: double.infinity,
+                              height: double.infinity,
+                              child: MobileScanner(
+                                controller: _controller,
+                                fit: BoxFit.cover,
+                                onDetect: (capture) async {
+                                  final remain = await _load();
+                                  if (_locked) return;
+
+                                  final barcode = capture.barcodes.firstOrNull;
+                                  final raw = barcode?.rawValue;
+                                  if (raw == null) return;
+
+                                  // ISBNのみを拾う（EAN-13=書籍は多くが978/979で始まる）
+                                  final digits =
+                                      raw.replaceAll(RegExp(r'\D'), '');
+                                  if (!(digits.startsWith('978') ||
+                                          digits.startsWith('979')) ||
+                                      (digits.length != 13 &&
+                                          digits.length != 10)) return;
+                                  try {
+                                    final libId = Provider.of<UserProvider>(
+                                            context,
+                                            listen: false)
+                                        .availableLibrary;
+
+                                    Map<String, dynamic>? info;
+                                    if (remain > 0) {
+                                      info = await serchBook(
+                                          digits, libId, context);
+                                    }
+
+                                    setState(() {
+                                      _locked = true;
+                                    });
+                                    if (remain <= 0) {
+                                      showSnack(context, '貸出上限に達しました');
+                                      _locked = false;
+                                      return;
+                                    }
+                                    if (!context.mounted) {
+                                      _locked = false;
+                                      return;
+                                    }
+                                    if (info == null) {
+                                      _locked = false;
+                                      errorDialog(context, '該当データなし');
+                                      return;
+                                    }
+                                    if (!books.any(
+                                      (element) =>
+                                          element['isbn13'] == info!['isbn13'],
+                                    )) {
+                                      setState(() {
+                                        context
+                                            .read<BookProvider>()
+                                            .addWillRentBooks([info!]);
+                                      });
+                                    }
+                                  } catch (e) {
+                                    debugPrint('error: $e');
+                                    _locked = false;
+                                  } finally {
+                                    _locked = false;
+                                  }
+                                },
+                              ),
                             ),
-                            const SizedBox(height: 16),
-                            Text(
-                              '本のバーコードをスキャンして\n借りる本を追加してください',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 16,
-                                color: Colors.grey[600],
+
+                            IgnorePointer(
+                              child: CustomPaint(
+                                size: Size.infinite,
+                                painter: _CutoutPainter(
+                                  roi,
+                                  _scanWidth,
+                                  _scanHeight,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      )
-                    : Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        child: ListView.builder(
-                          itemBuilder: (context, index) {
-                            final book = books[index];
-                            return rentBookListWithCancel(book, context);
-                          },
-                          itemCount: books.length,
-                        ),
                       ),
-              ),
-            ],
+                    ),
+                  ),
+
+                  // 本の件数表示
+                  Container(
+                    margin:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: books.isEmpty
+                          ? Colors.grey.withValues(alpha: 0.1)
+                          : const Color(0xFF4CAF50).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: books.isEmpty
+                            ? Colors.grey.withValues(alpha: 0.2)
+                            : const Color(0xFF4CAF50).withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          books.isEmpty ? Icons.search : Icons.book_outlined,
+                          color: books.isEmpty
+                              ? Colors.grey
+                              : const Color(0xFF4CAF50),
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          books.isEmpty
+                              ? 'バーコードをスキャンしてください'
+                              : 'あと${snapshot.data!}冊借りることができます',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: books.isEmpty
+                                ? Colors.grey[600]
+                                : const Color(0xFF4CAF50),
+                          ),
+                        )
+                      ],
+                    ),
+                  ),
+
+                  // 本のリスト
+                  Expanded(
+                    child: books.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.qr_code_scanner,
+                                  size: 64,
+                                  color: Colors.grey[400],
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  '本のバーコードをスキャンして\n借りる本を追加してください',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 8),
+                            child: ListView.builder(
+                              itemBuilder: (context, index) {
+                                final book = books[index];
+                                return rentBookListWithCancel(book, context);
+                              },
+                              itemCount: books.length,
+                            ),
+                          ),
+                  ),
+                ],
+              );
+            },
           ),
 
           // 借りるボタン
@@ -768,6 +826,7 @@ class FinalRentScreen extends StatelessWidget {
                   style: const TextStyle(fontSize: 16)),
               if (errorbooks.isNotEmpty) ...[
                 const SizedBox(height: 16),
+                const Text('借りるに失敗した本のリスト'),
                 SizedBox(
                   height: 200,
                   child: ListView.builder(

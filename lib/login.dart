@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:go_router/go_router.dart';
 
+Future<String> url() async {
+  return await Supabase.instance.client.storage
+      .from('public_bucket')
+      .getPublicUrl('material/icon_green.jpg');
+}
+
 @override
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -27,89 +33,288 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget build(BuildContext context) {
     final inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('ポケレスにログイン'), centerTitle: true),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                _inputbox(
-                  label: 'メールアドレス',
-                  field: TextFormField(
-                    controller: _mailCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'example@mail.com',
-                      border: inputBorder,
-                      filled: true,
-                    ),
-                    validator: (v) {
-                      if (v == null || v.isEmpty) return '入力してください';
-                      return null;
-                    },
-                  ),
-                ),
-                _inputbox(
-                  label: 'パスワード',
-                  field: TextFormField(
-                    controller: _passCtrl,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      border: inputBorder,
-                      filled: true,
-                    ),
-                    validator: (v) =>
-                        (v == null || v.isEmpty) ? '入力してください' : null,
-                  ),
-                ),
-                const SizedBox(height: 28),
-                // ボタン2つを横並び・同じ幅で
-                Column(
-                  children: [
-                    SizedBox(
-                      width: 200,
-                      child: FilledButton(
-                        onPressed: _isLoading ? null : _handleLogin,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          child: _isLoading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white),
-                                  ),
-                                )
-                              : const Text('ログイン'),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+        appBar: AppBar(
+          title: const Text('ポケレスにログイン'),
+          centerTitle: true,
+          backgroundColor: const Color(0xFF4CAF50),
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
+        body: SafeArea(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(height: 16),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 40),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
                       children: [
-                        Text('アカウントをお持ちでない方は'),
-                        TextButton(
-                          onPressed: onSignup,
-                          child: const Text('新規登録'),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final screenWidth =
+                                MediaQuery.of(context).size.width;
+                            final isWideScreen = screenWidth > 600;
+
+                            return Container(
+                              padding: const EdgeInsets.all(24),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.1),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: isWideScreen
+                                  ? Row(
+                                      children: [
+                                        Container(
+                                          width: 80,
+                                          height: 80,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF4CAF50),
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                            child: FutureBuilder(
+                                              future: url(),
+                                              builder: (context, snapshot) {
+                                                if (snapshot.connectionState ==
+                                                    ConnectionState.waiting) {
+                                                  return const Icon(
+                                                    Icons.library_books,
+                                                    color: Colors.white,
+                                                    size: 40,
+                                                  );
+                                                }
+                                                return Image.network(
+                                                  snapshot.data as String,
+                                                  fit: BoxFit.contain,
+                                                  errorBuilder: (context, error,
+                                                          stackTrace) =>
+                                                      const Icon(
+                                                    Icons.library_books,
+                                                    color: Colors.white,
+                                                    size: 40,
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 24),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              const Text(
+                                                'ポケットレセプション',
+                                                style: TextStyle(
+                                                  fontSize: 24,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: Color(0xFF2E2E2E),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              Text(
+                                                '図書館管理システム',
+                                                style: TextStyle(
+                                                  fontSize: 16,
+                                                  color: Colors.grey[600],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Column(
+                                      children: [
+                                        Container(
+                                          width: 80,
+                                          height: 80,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF4CAF50),
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                            child: FutureBuilder(
+                                              future: url(),
+                                              builder: (context, snapshot) {
+                                                if (snapshot.connectionState ==
+                                                    ConnectionState.waiting) {
+                                                  return const Icon(
+                                                    Icons.library_books,
+                                                    color: Colors.white,
+                                                    size: 40,
+                                                  );
+                                                }
+                                                return Image.network(
+                                                  snapshot.data as String,
+                                                  fit: BoxFit.contain,
+                                                  errorBuilder: (context, error,
+                                                          stackTrace) =>
+                                                      const Icon(
+                                                    Icons.library_books,
+                                                    color: Colors.white,
+                                                    size: 40,
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 16),
+                                        const Text(
+                                          'ポケットレセプション',
+                                          style: TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF2E2E2E),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '図書館管理システム',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: Colors.grey[600],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 32),
+
+                        // フォーム
+                        _inputbox(
+                          label: 'メールアドレス',
+                          field: TextFormField(
+                            controller: _mailCtrl,
+                            decoration: InputDecoration(
+                              hintText: 'example@mail.com',
+                              border: inputBorder,
+                              filled: true,
+                              fillColor: Colors.grey[50],
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 16,
+                              ),
+                            ),
+                            validator: (v) {
+                              if (v == null || v.isEmpty) return '入力してください';
+                              return null;
+                            },
+                          ),
+                        ),
+                        _inputbox(
+                          label: 'パスワード',
+                          field: TextFormField(
+                            controller: _passCtrl,
+                            obscureText: true,
+                            decoration: InputDecoration(
+                              border: inputBorder,
+                              filled: true,
+                              fillColor: Colors.grey[50],
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 16,
+                              ),
+                            ),
+                            validator: (v) =>
+                                (v == null || v.isEmpty) ? '入力してください' : null,
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+
+                        // ログインボタン
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _isLoading ? null : _handleLogin,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF4CAF50),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              elevation: 2,
+                            ),
+                            child: _isLoading
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                          Colors.white),
+                                    ),
+                                  )
+                                : const Text(
+                                    'ログイン',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+
+                        // 新規登録リンク
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'アカウントをお持ちでない方は',
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: 14,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: onSignup,
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xFF4CAF50),
+                              ),
+                              child: const Text(
+                                '新規登録',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
-      ),
-    );
+          ]),
+        ));
   }
 
   Future<void> _handleLogin() async {

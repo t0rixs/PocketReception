@@ -12,28 +12,34 @@ class UserHomeScreen extends StatelessWidget {
       appBar: appBar(context, Text('借りている本')) as PreferredSizeWidget,
       body: Container(
         color: const Color(0xFF4CAF50).withValues(alpha: 0.05),
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              const SizedBox(height: 12),
-              FutureBuilder(
-                future: _loadRentedBooks(),
-                builder: (context, snapshot) {
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  final rents = snapshot.data!;
+        child: FutureBuilder(
+          future: _loadRentedBooks(),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final rents = snapshot.data!;
 
-                  // owner_id ごとに {ownerId: [book, book, ...]} にまとめる
-                  final Map<String, List<Map<String, dynamic>>> byOwner = {};
-                  for (final r in rents) {
-                    final book = (r['book'] as Map?)?.cast<String, dynamic>();
-                    final ownerId = book?['owner_id'] as String?;
-                    if (book == null || ownerId == null) continue;
-                    (byOwner[ownerId] ??= []).add(book);
-                  }
+            // owner_id ごとに {ownerId: [book, book, ...]} にまとめる
+            final Map<String, List<Map<String, dynamic>>> byOwner = {};
+            for (final r in rents) {
+              final book = (r['book'] as Map?)?.cast<String, dynamic>();
+              final ownerId = book?['owner_id'] as String?;
+              if (book == null || ownerId == null) continue;
+              (byOwner[ownerId] ??= []).add(book);
+            }
 
-                  return ListView.builder(
+            // 本を借りていない場合の空状態
+            if (byOwner.isEmpty) {
+              return _buildEmptyState();
+            }
+
+            // 本がある場合はスクロール可能なリスト
+            return SingleChildScrollView(
+              child: Column(
+                children: [
+                  const SizedBox(height: 12),
+                  ListView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(top: 12),
@@ -50,14 +56,54 @@ class UserHomeScreen extends StatelessWidget {
                             return snapshot.data ?? const SizedBox.shrink();
                           });
                     },
-                  );
-                },
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
       bottomNavigationBar: bottomBar(context, 0),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.grey[100],
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.library_books_outlined,
+              size: 64,
+              color: Color(0xFF757575),
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            '借りている本がありません',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF2E2E2E),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '本を借りると、ここに表示されます',
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.grey[600],
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 
@@ -246,7 +292,7 @@ class UserHomeScreen extends StatelessWidget {
         .from('rent')
         .select('*, book:book_id(*)') // book を入れ子で取得
         .eq('user_id', books[0]['user_id'])
-        .not('rent_state', 'is', '完了')
+        .neq('rent_state', '完了')
         .not('returned_at', 'is', null);
     return List<Map<String, dynamic>>.from(res as List);
   }
@@ -286,39 +332,140 @@ class UserHomeScreen extends StatelessWidget {
       Map<String, dynamic> book, BuildContext context) async {
     showDialog(
         context: context,
-        builder: (context) => AlertDialog(
-              title: const Text('紛失申請'),
-              content: const Text('紛失申請をしますか？'),
-              actions: [
-                TextButton(
-                    onPressed: () {
-                      context.pop();
-                      context.pop();
-                    },
-                    child: const Text('キャンセル')),
-                TextButton(
-                    onPressed: () async {
-                      Map<String, dynamic> bookRequest = {
-                        'damage': '紛失',
-                      };
-                      try {
-                        await Supabase.instance.client.from('rent').update({
-                          'break_request': bookRequest,
-                        }).eq('id', book['id']);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('紛失申請が完了しました')),
-                        );
-                      } catch (e) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('紛失申請に失敗しました: $e')),
-                        );
-                      } finally {
-                        context.pop();
-                        context.pop();
-                      }
-                    },
-                    child: const Text('紛失申請する')),
-              ],
+        builder: (context) => Dialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // ヘッダー
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFFF44336).withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.warning_amber_rounded,
+                            color: Color(0xFFF44336),
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            '紛失申請',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF2E2E2E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+
+                    // 注意メッセージ
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFEBEE),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFF44336).withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.info_outline,
+                            color: Color(0xFFF44336),
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Text(
+                              '紛失申請をしますか？\nこの操作は取り消せません。',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFFD32F2F),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+
+                    // ボタン
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              context.pop();
+                              context.pop();
+                            },
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('キャンセル'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              Map<String, dynamic> bookRequest = {
+                                'damage': '紛失',
+                              };
+                              try {
+                                await Supabase.instance.client
+                                    .from('rent')
+                                    .update({
+                                  'break_request': bookRequest,
+                                }).eq('id', book['id']);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('紛失申請が完了しました')),
+                                );
+                              } catch (e) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('紛失申請に失敗しました: $e')),
+                                );
+                              } finally {
+                                context.pop();
+                                context.pop();
+                              }
+                            },
+                            icon: const Icon(Icons.report_problem, size: 18),
+                            label: const Text('紛失申請する'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFF44336),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              elevation: 2,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ));
   }
 
