@@ -983,10 +983,19 @@ class _RentTableState extends State<RentTable> {
           ),
           // 借りた人
           _buildCell(
-            Text(
-              book['user_id']?.toString() ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            FutureBuilder(
+              future: Supabase.instance.client
+                  .from('user_data')
+                  .select('user_name')
+                  .eq('user_id', book['user_id'])
+                  .maybeSingle(),
+              builder: (context, snapshot) {
+                return Text(
+                  snapshot.data?['user_name']?.toString() ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                );
+              },
             ),
             150,
           ),
@@ -1056,6 +1065,11 @@ class _RentTableState extends State<RentTable> {
   Future<void> _showBookDetails(Map<String, dynamic> book) async {
     final bookData = book['book'] ?? {};
     final thumbnail = bookData['thumbnail'];
+    final user_name = await Supabase.instance.client
+        .from('user_data')
+        .select('user_name')
+        .eq('user_id', book['user_id'])
+        .maybeSingle();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -1104,7 +1118,7 @@ class _RentTableState extends State<RentTable> {
               const Text('貸出情報',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const SizedBox(height: 8),
-              _buildDetailRow('借りた人', book['user_id']?.toString()),
+              _buildDetailRow('借りた人', user_name?['user_name']?.toString()),
               _buildDetailRow(
                   '貸出日', book['rented_at']?.toString().split('T').first),
               _buildDetailRow(
