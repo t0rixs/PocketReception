@@ -19,9 +19,6 @@ import 'package:provider/provider.dart';
 
 Widget myBookList(Map<String, dynamic> book) => bookListTemplate(book, 'my');
 
-Widget rentBookList(Map<String, dynamic> book) =>
-    bookListTemplate(book, 'rent');
-
 Widget rentBookListWithCancel(Map<String, dynamic> book, BuildContext context) {
   return Card(
     margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -706,75 +703,7 @@ class _RentTableState extends State<RentTable> {
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             ),
-          ),
-          const SizedBox(height: 12),
-          // フィルターオプション
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                // 出版社フィルター
-                Container(
-                  margin: const EdgeInsets.only(right: 12),
-                  child: DropdownButton<String>(
-                    hint: const Text('出版社'),
-                    value: selectedPublisher,
-                    items: [
-                      const DropdownMenuItem<String>(
-                        value: null,
-                        child: Text('すべての出版社'),
-                      ),
-                      ...publishers.map((publisher) => DropdownMenuItem<String>(
-                            value: publisher,
-                            child: Text(publisher),
-                          )),
-                    ],
-                    onChanged: _onPublisherChanged,
-                  ),
-                ),
-                // 状態フィルター
-                Container(
-                  margin: const EdgeInsets.only(right: 12),
-                  child: DropdownButton<String>(
-                    hint: const Text('状態'),
-                    value: selectedStatus,
-                    items: const [
-                      DropdownMenuItem<String>(
-                        value: null,
-                        child: Text('すべての状態'),
-                      ),
-                      DropdownMenuItem<String>(
-                        value: '貸出中',
-                        child: Text('貸出中'),
-                      ),
-                      DropdownMenuItem<String>(
-                        value: '返却済み',
-                        child: Text('返却済み'),
-                      ),
-                    ],
-                    onChanged: _onStatusChanged,
-                  ),
-                ),
-                // クリアボタン
-                ElevatedButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      searchQuery = '';
-                      selectedPublisher = null;
-                      selectedStatus = null;
-                      _applyFilters();
-                    });
-                  },
-                  icon: const Icon(Icons.clear),
-                  label: const Text('クリア'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.grey[200],
-                    foregroundColor: Colors.black87,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          )
         ],
       ),
     );

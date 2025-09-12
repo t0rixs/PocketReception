@@ -143,7 +143,8 @@ class _LibraryBookScannerState extends State<LibraryBookScanner>
               Expanded(
                 child: ListView.builder(
                   itemCount: books.length,
-                  itemBuilder: (context, index) => rentBookList(books[index]),
+                  itemBuilder: (context, index) =>
+                      rentBookList(books[index], context),
                 ),
               ),
             ],
@@ -259,7 +260,8 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
               Expanded(
                 child: ListView.builder(
                   itemCount: books.length,
-                  itemBuilder: (context, index) => rentBookList(books[index]),
+                  itemBuilder: (context, index) =>
+                      rentBookList(books[index], context),
                 ),
               ),
             ],
@@ -309,10 +311,15 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
 
   Future<void> _entryBooks() async {
     setState(() => _isLoading = true);
-
     try {
-      final books =
+      final nodata = Provider.of<BookProvider>(context, listen: false).nodata;
+      List<Map<String, dynamic>> books =
           Provider.of<BookProvider>(context, listen: false).willRentBooks;
+      debugPrint('登録する本: ${books}');
+
+      if (nodata) {
+        books = await _showAdjustDialog(books) ?? [];
+      }
 
       // 通常登録
       final booksForDb = books.map((book) => _formatBookForDb(book)).toList();
@@ -332,79 +339,6 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
     }
   }
 
-  Future<bool?> _showDuplicateDialog(List<Map<String, dynamic>> duplicates,
-      List<Map<String, dynamic>> books) async {
-    return showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text('重複する本が見つかりました'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('${duplicates.length}冊の本が既にデータベースに登録されています。'),
-              const SizedBox(height: 16),
-              ...duplicates.map((duplicate) {
-                final book = duplicate['new_book'] as Map<String, dynamic>;
-                final existing = duplicate['existing_records'] as List;
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('📚 ${book['title'] ?? '不明なタイトル'}',
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                      Text('ISBN: ${book['isbn13'] ?? 'なし'}'),
-                      Text('既存レコード数: ${existing.length}件'),
-                    ],
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => context.pop(),
-            child: const Text('キャンセル', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              context.pop();
-              final uniqueBooks = _filterUniqueBooks(books, duplicates);
-              Supabase.instance.client.from('book').insert(uniqueBooks);
-            },
-            style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50)),
-            child:
-                const Text('重複本を除外して登録', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Map<String, dynamic>> _filterUniqueBooks(
-      List<Map<String, dynamic>> books, List<Map<String, dynamic>> duplicates) {
-    final currentUser = Supabase.instance.client.auth.currentUser;
-    return books.where((book) {
-      return !duplicates.any((duplicate) {
-        final duplicateBook = duplicate['new_book'] as Map<String, dynamic>;
-        return duplicateBook['isbn13'] == book['isbn13'] &&
-            (duplicateBook['owner_id'] ?? currentUser?.id) ==
-                (book['owner_id'] ?? currentUser?.id);
-      });
-    }).toList();
-  }
-
   Map<String, dynamic> _formatBookForDb(Map<String, dynamic> book) {
     final currentUser = Supabase.instance.client.auth.currentUser;
     return {
@@ -413,36 +347,9 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
       'title': book['title'] as String?,
       'authors': (book['authors'] as List?)?.cast<String>(),
       'publisher': book['publisher'] as String?,
-      'published_at': _formatDateForDb(book['published_at']),
       'thumbnail': book['thumbnail'] as String?,
       'owner_id': currentUser?.id,
     };
-  }
-
-  String? _formatDateForDb(dynamic dateValue) {
-    if (dateValue == null) return null;
-
-    final dateStr = dateValue.toString();
-    if (dateStr.isEmpty) return null;
-
-    // 既に適切な形式（YYYY-MM-DD）の場合はそのまま返す
-    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(dateStr)) {
-      return dateStr;
-    }
-
-    // YYYY-MM形式の場合は01日を追加
-    if (RegExp(r'^\d{4}-\d{2}$').hasMatch(dateStr)) {
-      return '$dateStr-01';
-    }
-
-    // YYYY形式の場合は01月01日を追加
-    if (RegExp(r'^\d{4}$').hasMatch(dateStr)) {
-      return '$dateStr-01-01';
-    }
-
-    // その他の不正な形式の場合はnullを返す
-    debugPrint('Invalid date format: $dateStr');
-    return null;
   }
 
   Future<void> _showCompletionDialog(int count) async {
@@ -497,6 +404,112 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
       ),
     );
   }
+
+  Future<List<Map<String, dynamic>>?> _showAdjustDialog(
+      List<Map<String, dynamic>> books) async {
+    return showDialog<List<Map<String, dynamic>>>(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: Text('一部データが欠損している本があります'),
+              content: SizedBox(
+                height: 200,
+                child: ListView.builder(
+                  itemBuilder: (context, index) =>
+                      rentBookList(books[index], context),
+                  itemCount: books.length,
+                ),
+              ),
+            ));
+  }
+}
+
+Future<Map<String, dynamic>> rent(
+    Map<String, dynamic> book, BuildContext context) async {
+  final rent = await Supabase.instance.client
+      .from('rent')
+      .select('due_at')
+      .eq('book_id', book['id'])
+      .isFilter('returned_at', null)
+      .single();
+  final rentbook = Map<String, dynamic>.from(rent as Map<String, dynamic>);
+  bool nodata = Provider.of<BookProvider>(context, listen: false).nodata;
+  if (rentbook['title'] == null) {
+    nodata = true;
+  } else if (rentbook['authors'] == null) {
+    nodata = true;
+  } else if (rentbook['publisher'] == null) {
+    nodata = true;
+  } else if (rentbook['published_at'] == null) {
+    nodata = true;
+  }
+  Provider.of<BookProvider>(context, listen: false).setNodata(nodata);
+  return rentbook;
+}
+
+Widget rentBookList(Map<String, dynamic> book, BuildContext context) {
+  return FutureBuilder<Map<String, dynamic>>(
+    future: rent(book, context),
+    builder: (context, snapshot) {
+      return Card(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side:
+              BorderSide(color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+        ),
+        child: SizedBox(
+          height: 120,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  height: 96,
+                  child: Image.network(proxiedUrl(book['thumbnail']),
+                      fit: BoxFit.cover),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            book['title'] ?? '',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            (book['authors'] as List?)?.join(', ') ?? '',
+                            style: TextStyle(
+                                fontSize: 14, color: Colors.grey[600]),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 // スキャナーオーバーレイ

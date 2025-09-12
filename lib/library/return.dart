@@ -77,7 +77,7 @@ class LibraryReturnPage extends StatelessWidget {
       builder: (context, snap) {
         return Column(
           children: [
-            for (var rentbook in snap.data ?? [])
+            for (final rentbook in snap.data ?? [])
               _buildHoldingCard(rentbook, context),
           ],
         );
@@ -557,7 +557,7 @@ class _LibraryReturnProcessPageState extends State<LibraryReturnProcessPage> {
                     await c.from('rent').update({'rent_state': '完了'}).eq(
                         'id', widget.rentbook['id']);
                     context.go(
-                        '/lib/rent?ts=${DateTime.now().millisecondsSinceEpoch}');
+                        '/lib/return?ts=${DateTime.now().millisecondsSinceEpoch}');
                   },
                   child: const Text('返却処理を完了する')),
               ElevatedButton(
@@ -600,7 +600,7 @@ class _LibraryReturnProcessPageState extends State<LibraryReturnProcessPage> {
               await c.from('rent').update({'rent_state': reason}).eq(
                   'id', widget.rentbook['id']);
               context.pop();
-              context.go(
+              context.pushReplacement(
                   '/lib/return?ts=${DateTime.now().millisecondsSinceEpoch}');
             },
             child: const Text('OK')),

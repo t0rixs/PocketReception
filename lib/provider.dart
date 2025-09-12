@@ -12,6 +12,13 @@ class UserProvider with ChangeNotifier {
 class BookProvider with ChangeNotifier {
   List<Map<String, dynamic>> _willRentBooks = [];
   List<Map<String, dynamic>> get willRentBooks => _willRentBooks;
+  bool _nodata = false;
+  bool get nodata => _nodata;
+  void setNodata(bool nodata) {
+    _nodata = nodata;
+    notifyListeners();
+  }
+
   void addWillRentBooks(List<Map<String, dynamic>> books) {
     _willRentBooks.addAll(books);
     notifyListeners();
