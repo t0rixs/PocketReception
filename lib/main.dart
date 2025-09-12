@@ -6,9 +6,11 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:pocket_reception/utils.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   await Supabase.initialize(
     url: 'https://ifxkwijtqmkgcsxvgxqv.supabase.co',
     anonKey:
@@ -20,7 +22,8 @@ void main() async {
         ChangeNotifierProvider(create: (context) => UserProvider()),
         ChangeNotifierProvider(create: (context) => BookProvider()),
         ChangeNotifierProvider(create: (context) => ExistedBookProvider()),
-        ChangeNotifierProvider(create: (context) => BookTableProvider()),
+        ChangeNotifierProvider(create: (context) => ReturnProvider()),
+
       ],
       child: const MyApp(),
     ),
@@ -40,6 +43,9 @@ class MyApp extends StatelessWidget {
       routerConfig: router,
       debugShowCheckedModeBanner: false,
       title: 'ポケットレセプション',
+      theme: ThemeData(
+        textTheme: GoogleFonts.notoSansJpTextTheme(),
+      ),
     );
   }
 }

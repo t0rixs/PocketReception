@@ -19,10 +19,7 @@ import 'package:provider/provider.dart';
 
 Widget myBookList(Map<String, dynamic> book) => bookListTemplate(book, 'my');
 
-Widget rentBookList(Map<String, dynamic> book) =>
-    bookListTemplate(book, 'rent');
-
-Widget bookListTemplate(Map<String, dynamic> book, String type) {
+Widget rentBookListWithCancel(Map<String, dynamic> book, BuildContext context) {
   return Card(
     margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     elevation: 2,
@@ -35,7 +32,20 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
-          const Padding(
+          // キャンセルボタン
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: IconButton(
+              onPressed: () {
+                Provider.of<BookProvider>(context, listen: false)
+                    .removeWillRentBook(book['isbn13']);
+              },
+              icon: const Icon(Icons.cancel, color: Colors.red, size: 28),
+              tooltip: 'キャンセル',
+            ),
+          ),
+          // 本の画像
+          Padding(
             padding: EdgeInsets.all(12),
             child: SizedBox(
               width: 76,
@@ -44,10 +54,12 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
                 decoration: BoxDecoration(
                   color: Color(0xFF4CAF50),
                 ),
-                child: Icon(Icons.book, color: Colors.white, size: 32),
+                child: Image.network(proxiedUrl(book['thumbnail']),
+                    fit: BoxFit.cover),
               ),
             ),
           ),
+          // 本の情報
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -64,11 +76,15 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         (book['authors'] as List?)?.join(', ') ?? '',
                         style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                     ],
                   ),
@@ -77,18 +93,16 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: const Color(0xFF4CAF50).withValues(alpha: 0.2),
-                      ),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.access_time,
                             size: 16, color: Color(0xFF4CAF50)),
                         SizedBox(width: 4),
-                        Text('返却期限: 2025-09-05',
+                        Text(
+                            '返却期限: ${DateTime.now().add(Duration(days: 14)).toLocal().toString().split(' ')[0]}',
                             style: TextStyle(
                               fontSize: 12,
                               color: Color(0xFF4CAF50),
@@ -107,8 +121,213 @@ Widget bookListTemplate(Map<String, dynamic> book, String type) {
   );
 }
 
-/// --- Router --------------------------------------------------------------------
+Widget rentBookListFinal(Map<String, dynamic> book) {
+  return Card(
+    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    elevation: 2,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+    ),
+    child: SizedBox(
+      height: 120,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.start,
+        children: [
+          // 本の画像
+          Padding(
+            padding: EdgeInsets.all(12),
+            child: SizedBox(
+              width: 76,
+              height: 96,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0xFF4CAF50),
+                ),
+                child: Image.network(proxiedUrl(book['thumbnail']),
+                    fit: BoxFit.cover),
+              ),
+            ),
+          ),
+          // 本の情報
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        book['title'] ?? '',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        (book['authors'] as List?)?.join(', ') ?? '',
+                        style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.access_time,
+                            size: 16, color: Color(0xFF4CAF50)),
+                        const SizedBox(width: 4),
+                        Text(
+                          '返却期限: ${DateTime.now().add(Duration(days: 14)).toLocal().toString().split(' ')[0]}}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF4CAF50),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
 
+Widget bookListTemplate(Map<String, dynamic> book, String type) {
+  Future<Map<String, dynamic>> rent() async {
+    final rent = await Supabase.instance.client
+        .from('rent')
+        .select('due_at')
+        .eq('book_id', book['id'])
+        .isFilter('returned_at', null)
+        .single();
+    final rentbook = Map<String, dynamic>.from(rent as Map<String, dynamic>);
+    return rentbook;
+  }
+
+  return FutureBuilder<Map<String, dynamic>>(
+    future: rent(),
+    builder: (context, snapshot) {
+      return Card(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side:
+              BorderSide(color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+        ),
+        child: SizedBox(
+          height: 120,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  height: 96,
+                  child: Image.network(proxiedUrl(book['thumbnail']),
+                      fit: BoxFit.cover),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            book['title'] ?? '',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            (book['authors'] as List?)?.join(', ') ?? '',
+                            style: TextStyle(
+                                fontSize: 14, color: Colors.grey[600]),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(
+                            color:
+                                const Color(0xFF4CAF50).withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.access_time,
+                                size: 16, color: Color(0xFF4CAF50)),
+                            SizedBox(width: 4),
+                            if (type == 'rent')
+                              Text(
+                                  '返却期限: ${DateTime.now().add(Duration(days: 14)).toString().split('T').first}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF4CAF50),
+                                    fontWeight: FontWeight.w500,
+                                  )),
+                            if (type == 'my')
+                              Text(
+                                  '返却期限: ${snapshot.data?['due_at']?.toString().split('T').first}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF4CAF50),
+                                    fontWeight: FontWeight.w500,
+                                  )),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// --- Router --------------------------------------------------------------------
+final RouteObserver<ModalRoute<void>> routeObserver =
+    RouteObserver<ModalRoute<void>>();
 final router = GoRouter(
   initialLocation: '/login',
   // ここでは最小構成として常に遷移許可。必要なら元の認証リダイレクトを戻す。
@@ -131,10 +350,11 @@ final router = GoRouter(
         return LibraryShell(selectedIndex: selectedIndex, child: child);
       },
       routes: [
-        GoRoute(path: '/lib', builder: (_, __) => CollectionPage()),
-        GoRoute(path: '/lib/rent', builder: (_, __) => LibraryRentPage()),
-        GoRoute(
-            path: '/lib/return', builder: (_, __) => const LibraryReturnPage()),
+
+        GoRoute(path: '/lib', builder: (_, __) => const CollectionPage()),
+        GoRoute(path: '/lib/rent', builder: (_, __) => const LibraryRentPage()),
+        GoRoute(path: '/lib/return', builder: (_, __) => LibraryReturnPage()),
+
         GoRoute(path: '/lib/lost', builder: (_, __) => const LibraryLostPage()),
         GoRoute(path: '/lib/entry', builder: (_, __) => EntryPage()),
         GoRoute(
@@ -143,13 +363,33 @@ final router = GoRouter(
         GoRoute(
             path: '/lib/entry/final-entry',
             builder: (_, __) => FinalEntryPage()),
+        GoRoute(
+          path: '/lib/return/process',
+          builder: (_, state) {
+            return LibraryReturnProcessPage(
+                rentbook: state.extra as Map<String, dynamic>);
+          },
+        ),
+        GoRoute(
+          path: '/lib/return/report',
+          builder: (_, state) {
+            return LibraryReport(rentbook: state.extra as Map<String, dynamic>);
+          },
+        ),
       ],
     ),
 
     // ユーザーセクション
     GoRoute(path: '/user', builder: (_, __) => const UserHomeScreen()),
     GoRoute(path: '/user/rent', builder: (_, __) => user_rent.RentScreen()),
-    GoRoute(path: '/user/return', builder: (_, __) => const ReturnScreen()),
+    GoRoute(
+      path: '/user/return',
+      builder: (_, __) => const ReturnScreen(),
+      pageBuilder: (context, state) => NoTransitionPage(
+        key: ValueKey(state.uri.toString()),
+        child: const ReturnScreen(),
+      ),
+    ),
     GoRoute(path: '/user/mypage', builder: (_, __) => const MypageScreen()),
     GoRoute(
         path: '/user/rent/scanner',
@@ -161,7 +401,15 @@ final router = GoRouter(
     // 認証
     GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
     GoRoute(path: '/signup', builder: (_, __) => const SignupScreen()),
+    GoRoute(
+        path: '/user/return/process',
+        builder: (_, __) => const ReturnPictureScreen()),
+    GoRoute(
+      path: '/user/return/damage',
+      builder: (_, __) => ReturnDamageScreen(),
+    ),
   ],
+  observers: [routeObserver],
 );
 
 /// --- Shell (左サイドの NavigationRail を共通化) --------------------------------
@@ -190,6 +438,10 @@ class LibraryShell extends StatelessWidget {
                     '/lib/lost',
                     '/lib/entry'
                   ];
+                  Provider.of<ReturnProvider>(context, listen: false)
+                      .clearWillReturnBook();
+                  Provider.of<ReturnProvider>(context, listen: false)
+                      .setProcess(0);
                   context.go(routes[i]);
                 },
                 destinations: const [
@@ -236,74 +488,61 @@ String proxiedUrl(String original) {
   return "$base?url=${Uri.encodeComponent(original.replaceFirst('http://', 'https://'))}";
 }
 
-/// テーブルカラム定義モデル
-class TableColumnSpec {
-  final String key; // e.g. 'thumbnail', 'title'
-  final String label; // e.g. '表紙', 'タイトル'
-  final double width; // e.g. 120
-  final bool sortable; // whether this column is sortable
 
-  const TableColumnSpec({
-    required this.key,
-    required this.label,
-    required this.width,
-    this.sortable = true,
-  });
-}
-
-// 使い方例:
-// const columns = [
-//   TableColumnSpec(key: 'thumbnail', label: '表紙', width: 80, sortable: false),
-//   TableColumnSpec(key: 'title',     label: 'タイトル', width: 240),
-//   TableColumnSpec(key: 'authors',   label: '著者',   width: 200),
-//   TableColumnSpec(key: 'publisher', label: '出版社', width: 160),
-//   TableColumnSpec(key: 'published_at', label: '出版日', width: 120),
-//   TableColumnSpec(key: 'is_broke',  label: '状態',   width: 80, sortable: false),
-//   TableColumnSpec(key: 'created_at',label: '登録日', width: 140),
-// ];
-// ...
-// BookTable(columns: columns)
-
-class BookTable extends StatefulWidget {
-  BookTable({super.key, required this.tableProperty, required this.table});
-  final List<Map<String, dynamic>> tableProperty;
-  final String table;
+/// RentTable専用コンポーネント
+class RentTable extends StatefulWidget {
+  const RentTable({super.key});
 
   @override
-  State<BookTable> createState() => BookTableState();
+  State<RentTable> createState() => _RentTableState();
 }
 
-class BookTableState extends State<BookTable> {
+class _RentTableState extends State<RentTable> {
+  List<Map<String, dynamic>> books = [];
+  List<Map<String, dynamic>> filteredBooks = [];
+  bool isLoading = true;
+  String? error;
+  String searchQuery = '';
+  String? selectedPublisher;
+  String? selectedStatus;
+  String sortBy = 'rented_at';
+  bool sortAscending = false;
+
+  // 出版社リスト
+  List<String> publishers = [];
+
   @override
   void initState() {
     super.initState();
-    // 初回ロード
-    loadBooks(widget.table);
+    _loadBooks();
   }
 
-  // フィルタリング用
-  Future<void> loadBooks(String table) async {
+  Future<void> _loadBooks() async {
+
     try {
       setState(() {
         isLoading = true;
         error = null;
       });
 
-      // 現在ログインしている図書館のIDを取得
+
       final currentUser = Supabase.instance.client.auth.currentUser;
       if (currentUser == null) {
         throw Exception('ログインしていません');
       }
 
       final response = await Supabase.instance.client
-          .from(table)
-          .select()
-          .eq('owner_id', currentUser.id) // 現在の図書館の書籍のみ取得
-          .order('created_at', ascending: false);
+          .from('rent')
+          .select('''
+            *,
+            book:book_id(*)
+          ''')
+          .eq('book.owner_id', currentUser.id)
+          .order('rented_at', ascending: false);
 
       setState(() {
         books = List<Map<String, dynamic>>.from(response);
-        updatePublishersList();
+        _updatePublishersList();
         _applyFilters();
         isLoading = false;
       });
@@ -315,23 +554,12 @@ class BookTableState extends State<BookTable> {
     }
   }
 
-  List<Map<String, dynamic>> books = [];
-  List<Map<String, dynamic>> filteredBooks = [];
-  bool isLoading = true;
-  String? error;
-  String searchQuery = '';
-  String? selectedPublisher;
-  String? selectedStatus;
-  String sortBy = 'created_at';
-  bool sortAscending = false;
 
-  // 出版社リスト
-  List<String> publishers = [];
-
-  void updatePublishersList() {
+  void _updatePublishersList() {
     final publisherSet = <String>{};
     for (final book in books) {
-      final publisher = book['publisher'] as String?;
+      final publisher = book['book']?['publisher'] as String?;
+
       if (publisher != null && publisher.isNotEmpty) {
         publisherSet.add(publisher);
       }
@@ -343,10 +571,12 @@ class BookTableState extends State<BookTable> {
     filteredBooks = books.where((book) {
       // 検索クエリでフィルタ
       if (searchQuery.isNotEmpty) {
-        final title = (book['title'] as String? ?? '').toLowerCase();
-        final authors =
-            ((book['authors'] as List?)?.join(', ') ?? '').toLowerCase();
-        final isbn = (book['isbn13'] as String? ?? '').toLowerCase();
+
+        final title = (book['book']?['title'] as String? ?? '').toLowerCase();
+        final authors = ((book['book']?['authors'] as List?)?.join(', ') ?? '')
+            .toLowerCase();
+        final isbn = (book['book']?['isbn13'] as String? ?? '').toLowerCase();
+
         final query = searchQuery.toLowerCase();
 
         if (!title.contains(query) &&
@@ -358,16 +588,19 @@ class BookTableState extends State<BookTable> {
 
       // 出版社でフィルタ
       if (selectedPublisher != null) {
-        if (book['publisher'] != selectedPublisher) {
+
+        if (book['book']?['publisher'] != selectedPublisher) {
+
           return false;
         }
       }
 
       // 状態でフィルタ
       if (selectedStatus != null) {
-        final isBroke = book['is_broke'] == true;
-        if (selectedStatus == '正常' && isBroke) return false;
-        if (selectedStatus == '破損' && !isBroke) return false;
+        final isChecked = book['rent_state'] == '完了';
+        if (selectedStatus == '返却済み' && !isChecked) return false;
+        if (selectedStatus == '貸出中' && isChecked) return false;
+
       }
 
       return true;
@@ -375,8 +608,36 @@ class BookTableState extends State<BookTable> {
 
     // ソート
     filteredBooks.sort((a, b) {
-      dynamic aValue = a[sortBy];
-      dynamic bValue = b[sortBy];
+
+      dynamic aValue;
+      dynamic bValue;
+
+      switch (sortBy) {
+        case 'title':
+          aValue = a['book']?['title'];
+          bValue = b['book']?['title'];
+          break;
+        case 'authors':
+          aValue = a['book']?['authors'];
+          bValue = b['book']?['authors'];
+          break;
+        case 'publisher':
+          aValue = a['book']?['publisher'];
+          bValue = b['book']?['publisher'];
+          break;
+        case 'book_id':
+          aValue = a['book']?['title'];
+          bValue = b['book']?['title'];
+          break;
+        case 'user_id':
+          aValue = a['user_id'];
+          bValue = b['user_id'];
+          break;
+        default:
+          aValue = a[sortBy];
+          bValue = b[sortBy];
+      }
+
 
       if (aValue == null && bValue == null) return 0;
       if (aValue == null) return sortAscending ? -1 : 1;
@@ -395,28 +656,36 @@ class BookTableState extends State<BookTable> {
     });
   }
 
-  void onSearchChanged(String query) {
+
+  void _onSearchChanged(String query) {
+
     setState(() {
       searchQuery = query;
       _applyFilters();
     });
   }
 
-  void onPublisherChanged(String? publisher) {
+
+  void _onPublisherChanged(String? publisher) {
+
     setState(() {
       selectedPublisher = publisher;
       _applyFilters();
     });
   }
 
-  void onStatusChanged(String? status) {
+
+  void _onStatusChanged(String? status) {
+
     setState(() {
       selectedStatus = status;
       _applyFilters();
     });
   }
 
-  void onSortChanged(String field) {
+
+  void _onSortChanged(String field) {
+
     setState(() {
       if (sortBy == field) {
         sortAscending = !sortAscending;
@@ -432,21 +701,193 @@ class BookTableState extends State<BookTable> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        buildTableHeader(context),
+        _buildFilterPanel(),
+        _buildStatsPanel(),
         Expanded(
-          child: ListView.builder(
-            itemCount: filteredBooks.length,
-            itemBuilder: (context, index) {
-              final book = filteredBooks[index];
-              return buildTableRow(book, index, context);
-            },
-          ),
+          child: _buildContent(),
         ),
       ],
     );
   }
 
-  Widget buildTableHeader(BuildContext context) {
+  Widget _buildFilterPanel() {
+    return Container(
+      padding: const EdgeInsets.all(16.0),
+      decoration: BoxDecoration(
+        color: Colors.grey[50],
+        border: Border(bottom: BorderSide(color: Colors.grey[300]!)),
+      ),
+      child: Column(
+        children: [
+          // 検索バー
+          TextField(
+            onChanged: _onSearchChanged,
+            decoration: InputDecoration(
+              hintText: 'タイトル、著者、ISBNで検索...',
+              prefixIcon: const Icon(Icons.search),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: Colors.grey[300]!),
+              ),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ),
+          )
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsPanel() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      decoration: BoxDecoration(
+        color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
+        border: Border(bottom: BorderSide(color: Colors.grey[300]!)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.library_books, color: const Color(0xFF4CAF50)),
+          const SizedBox(width: 8),
+          Text(
+            '総貸出数: ${books.length}冊',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF4CAF50),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Text(
+            '表示中: ${filteredBooks.length}冊',
+            style: const TextStyle(
+              fontSize: 14,
+              color: Colors.grey,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            '貸出中: ${filteredBooks.where((b) => b['rent_state'] == null).length}冊',
+            style: const TextStyle(fontSize: 12, color: Colors.orange),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            '返却処理中: ${filteredBooks.where((b) => b['rent_state'] != null && b['rent_state'] != '完了').length}冊',
+            style: const TextStyle(fontSize: 12, color: Colors.orange),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            '返却済み: ${filteredBooks.where((b) => b['rent_state'] == '完了').length}冊',
+            style: const TextStyle(fontSize: 12, color: Color(0xFF4CAF50)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContent() {
+    if (isLoading) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(color: Color(0xFF4CAF50)),
+            SizedBox(height: 16),
+            Text('貸出データを読み込み中...'),
+          ],
+        ),
+      );
+    }
+
+    if (error != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.error, size: 64, color: Colors.red),
+            const SizedBox(height: 16),
+            Text('エラーが発生しました'),
+            const SizedBox(height: 8),
+            Text(error!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _loadBooks,
+              child: const Text('再読み込み'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (books.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.book_outlined, size: 64, color: Colors.grey),
+            SizedBox(height: 16),
+            Text(
+              '貸出履歴がありません',
+              style: TextStyle(fontSize: 18, color: Colors.grey),
+            ),
+            SizedBox(height: 8),
+            Text(
+              '本の貸出が行われると表示されます',
+              style: TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (filteredBooks.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.search_off, size: 64, color: Colors.grey),
+            SizedBox(height: 16),
+            Text(
+              '検索条件に一致する貸出がありません',
+              style: TextStyle(fontSize: 18, color: Colors.grey),
+            ),
+            SizedBox(height: 8),
+            Text(
+              'フィルター条件を変更してください',
+              style: TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadBooks,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Container(
+          width: MediaQuery.of(context).size.width * 1.3,
+          child: Column(
+            children: [
+              _buildTableHeader(),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: filteredBooks.length,
+                  itemBuilder: (context, index) {
+                    final book = filteredBooks[index];
+                    return _buildTableRow(book, index);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTableHeader() {
+
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
@@ -454,20 +895,27 @@ class BookTableState extends State<BookTable> {
       ),
       child: Row(
         children: [
-          for (final col in widget.tableProperty)
-            _buildHeaderCell(col['label'], col['key'], col['width']),
+
+          _buildHeaderCell('表紙', 60, null),
+          _buildHeaderCell('書籍名', 200, 'book_id'),
+          _buildHeaderCell('借りた人', 150, 'user_id'),
+          _buildHeaderCell('貸出日', 120, 'rented_at'),
+          _buildHeaderCell('返却予定日', 120, 'due_at'),
+          _buildHeaderCell('返却日', 120, 'returned_at'),
+          _buildHeaderCell('状態', 80, 'rent_state'),
         ],
       ),
     );
   }
 
-  Widget _buildHeaderCell(String title, String? sortField, double width) {
+  Widget _buildHeaderCell(String title, double width, String? sortField) {
     final isCurrentSort = sortBy == sortField;
     return Container(
       width: width,
       padding: const EdgeInsets.all(12),
       child: GestureDetector(
-        onTap: sortField != null ? () => onSortChanged(sortField) : null,
+        onTap: sortField != null ? () => _onSortChanged(sortField) : null,
+
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -497,442 +945,313 @@ class BookTableState extends State<BookTable> {
     );
   }
 
-  Widget buildTableRow(
-      Map<String, dynamic> book, int index, BuildContext context) {
+
+  Widget _buildTableRow(Map<String, dynamic> book, int index) {
     final isEven = index % 2 == 0;
+
+
     return Container(
       decoration: BoxDecoration(
         color: isEven ? Colors.white : Colors.grey[50],
         border: Border(bottom: BorderSide(color: Colors.grey[200]!)),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final col in widget.tableProperty) _buildCell(book, col),
-          ],
-        ),
+
+      child: Row(
+        children: [
+          // 表紙
+          _buildCell(
+            GestureDetector(
+              onTap: () => _showBookDetails(book),
+              child: book['book']?['thumbnail'] != null
+                  ? Container(
+                      width: 40,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        color: Colors.grey[300],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: Image.network(
+                          proxiedUrl(book['book']['thumbnail']),
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              width: 40,
+                              height: 50,
+                              color: Colors.grey[300],
+                              child: const Icon(Icons.book, size: 20),
+                            );
+                          },
+                        ),
+                      ),
+                    )
+                  : Container(
+                      width: 40,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        color: Colors.grey[300],
+                      ),
+                      child: const Icon(Icons.book, size: 20),
+                    ),
+            ),
+            60,
+          ),
+          // 書籍名
+          _buildCell(
+            Text(
+              book['book']?['title'] ?? '不明なタイトル',
+              style: const TextStyle(fontWeight: FontWeight.w500),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            200,
+          ),
+          // 借りた人
+          _buildCell(
+            Text(
+              book['user_id']?.toString() ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            150,
+          ),
+          // 貸出日
+          _buildCell(
+            Text(
+              book['rented_at']?.toString().split('T').first ?? '',
+              style: const TextStyle(fontSize: 12),
+            ),
+            120,
+          ),
+          // 返却予定日
+          _buildCell(
+            Text(
+              book['due_at']?.toString().split('T').first ?? '',
+              style: const TextStyle(fontSize: 12),
+            ),
+            120,
+          ),
+          // 返却日
+          _buildCell(
+            Text(
+              book['returned_at']?.toString().split('T').first ?? '',
+              style: const TextStyle(fontSize: 12),
+            ),
+            120,
+          ),
+          // 状態
+          _buildCell(
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: book['rent_state'] == '完了'
+                    ? const Color(0xFF4CAF50)
+                    : Colors.orange,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                book['rent_state'] == '完了'
+                    ? '返却完了'
+                    : book['returned_at'] != null
+                        ? '返却処理中'
+                        : '貸出中',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            80,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildCell(Map<String, dynamic> book, Map<String, dynamic> col) {
-    final key = col['key'];
-    final width = col['width'];
-
-    if (key == 'created_at') {
-      return Container(
-        width: width,
-        padding: const EdgeInsets.all(8),
-        child: Text(
-          (book['created_at']?.toString() ?? '').split('T').first,
-          style: const TextStyle(fontSize: 12, color: Colors.grey),
-        ),
-      );
-    }
-
-    if (key == 'is_broke') {
-      final isBroke = book['is_broke'] == true;
-      return Container(
-        width: width,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: isBroke ? Colors.orange : const Color(0xFF4CAF50),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          isBroke ? '破損' : '正常',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-          overflow: TextOverflow.ellipsis,
-        ),
-      );
-    }
-
-    if (key == 'authors') {
-      return Container(
-        width: width,
-        padding: const EdgeInsets.all(8),
-        child: Text(
-          (book['authors'] as List?)?.join(', ') ?? '',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-      );
-    }
-
-    if (key == 'thumbnail') {
-      final thumb = book['thumbnail'];
-      return Container(
-        width: width,
-        padding: const EdgeInsets.all(8),
-        child: GestureDetector(
-          onTap: () => showBookDetails(book, context),
-          child: thumb != null && thumb.toString().isNotEmpty
-              ? Container(
-                  width: 40,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    color: Colors.grey[300],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: Image.network(
-                      proxiedUrl(thumb),
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          width: 40,
-                          height: 50,
-                          color: Colors.grey[300],
-                          child: const Icon(Icons.book, size: 20),
-                        );
-                      },
-                    ),
-                  ),
-                )
-              : Container(
-                  width: 40,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    color: Colors.grey[300],
-                  ),
-                  child: const Icon(Icons.book, size: 20),
-                ),
-        ),
-      );
-    }
-
+  Widget _buildCell(Widget child, double width) {
     return Container(
       width: width,
       padding: const EdgeInsets.all(8),
-      child: Text(
-        (book[key] ?? '').toString(),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      child: child,
+    );
+  }
+
+  Future<void> _showBookDetails(Map<String, dynamic> book) async {
+    final bookData = book['book'] ?? {};
+    final thumbnail = bookData['thumbnail'];
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(bookData['title'] ?? '不明なタイトル'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (thumbnail != null) ...[
+                Center(
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      maxWidth: 150,
+                      maxHeight: 200,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      color: Colors.grey[300],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        proxiedUrl(thumbnail),
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            width: 120,
+                            height: 180,
+                            color: Colors.grey[300],
+                            child: const Icon(Icons.book, size: 48),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              _buildDetailRow('ISBN13', bookData['isbn13']),
+              _buildDetailRow('ISBN10', bookData['isbn10']),
+              _buildDetailRow('著者', (bookData['authors'] as List?)?.join(', ')),
+              _buildDetailRow('出版社', bookData['publisher']),
+              _buildDetailRow('出版日', bookData['published_at']),
+              const SizedBox(height: 8),
+              const Text('貸出情報',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 8),
+              _buildDetailRow('借りた人', book['user_id']?.toString()),
+              _buildDetailRow(
+                  '貸出日', book['rented_at']?.toString().split('T').first),
+              _buildDetailRow(
+                  '返却予定日', book['due_at']?.toString().split('T').first),
+              if (book['returned_at'] != null)
+                _buildDetailRow(
+                    '返却日', book['returned_at'].toString().split('T').first),
+              _buildDetailRow(
+                '返却状態',
+                book['rent_state'] == '完了'
+                    ? '返却完了'
+                    : book['returned_at'] != null
+                        ? '返却処理中'
+                        : '貸出中',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => context.pop(),
+            child: const Text('閉じる'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String? value) {
+    if (value == null || value.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 80,
+            child: Text(
+              '$label:',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.grey,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(value),
+          ),
+        ],
       ),
     );
   }
 }
 
-Future<void> showBookDetails(
-    Map<String, dynamic> book, BuildContext context) async {
-  showDialog(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(book['title'] ?? '不明なタイトル'),
-      content: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (book['thumbnail'] != null) ...[
-              Center(
-                child: Container(
-                  constraints: const BoxConstraints(
-                    maxWidth: 150,
-                    maxHeight: 200,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    color: Colors.grey[300],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      proxiedUrl(book['thumbnail']),
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          width: 120,
-                          height: 180,
-                          color: Colors.grey[300],
-                          child: const Icon(Icons.book, size: 48),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-            buildDetailRow('ISBN13', book['isbn13']),
-            buildDetailRow('ISBN10', book['isbn10']),
-            buildDetailRow('著者', (book['authors'] as List?)?.join(', ')),
-            buildDetailRow('出版社', book['publisher']),
-            buildDetailRow('出版日', book['published_at']),
-            buildDetailRow('登録日', book['created_at']),
-            buildDetailRow(
-              '状態',
-              book['is_broke'] == true ? '破損' : '正常',
+Widget appBar(BuildContext context, Text title, {bool leading = false}) {
+  return AppBar(
+    title: title,
+    leading: leading
+        ? IconButton(
+            onPressed: () {
+              context.pop();
+            },
+            icon: const Icon(Icons.arrow_back),
+          )
+        : null,
+    centerTitle: true,
+    elevation: 0,
+    backgroundColor: Colors.white,
+    bottom: PreferredSize(
+      preferredSize: const Size.fromHeight(1),
+      child: Container(
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Colors.black12, width: 1)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black12,
+              offset: Offset(0, 1),
+              blurRadius: 2,
             ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => context.pop(),
-          child: const Text('閉じる'),
-        ),
-      ],
     ),
+    actions: <Widget>[
+      TextButton(
+        onPressed: () {
+          Supabase.instance.client.auth.signOut();
+          context.go('/login');
+        },
+        child: const Icon(Icons.logout),
+      ),
+    ],
   );
 }
 
-Widget buildDetailRow(String label, String? value) {
-  if (value == null || value.isEmpty) return const SizedBox.shrink();
+Widget bottomBar(BuildContext context, int selectedIndex) {
+  return BottomNavigationBar(
+    type: BottomNavigationBarType.fixed,
+    currentIndex: selectedIndex,
+    selectedItemColor: const Color(0xFF4CAF50), // Material Design Green
+    unselectedItemColor: Colors.grey,
+    items: [
+      BottomNavigationBarItem(icon: Icon(Icons.home), label: 'ホーム'),
+      BottomNavigationBarItem(icon: Icon(Icons.book), label: '借りる'),
+      BottomNavigationBarItem(icon: Icon(Icons.assignment_return), label: '返す'),
+      BottomNavigationBarItem(icon: Icon(Icons.person), label: 'マイページ'),
+    ],
+    onTap: (index) {
+      if (index == selectedIndex) {
+        return;
+      }
+      final routes = [
+        '/user',
+        '/user/rent',
+        '/user/return',
+        '/user/mypage',
+      ];
+      context.go(routes[index]);
+    },
 
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 80,
-          child: Text(
-            '$label:',
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Colors.grey,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(value),
-        ),
-      ],
-    ),
-  );
-}
-
-Widget buildFilterPanel(BookTableProvider p) {
-  return Container(
-    padding: const EdgeInsets.all(16.0),
-    decoration: BoxDecoration(
-      color: Colors.grey[50],
-      border: Border(bottom: BorderSide(color: Colors.grey[300]!)),
-    ),
-    child: Column(
-      children: [
-        // 検索バー
-        TextField(
-          onChanged: p.onSearchChanged,
-          decoration: InputDecoration(
-            hintText: 'タイトル、著者、ISBNで検索...',
-            prefixIcon: const Icon(Icons.search),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: Colors.grey[300]!),
-            ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          ),
-        ),
-        const SizedBox(height: 12),
-        // フィルターオプション
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              // 出版社フィルター
-              Container(
-                margin: const EdgeInsets.only(right: 12),
-                child: DropdownButton<String?>(
-                  hint: const Text('出版社'),
-                  value: p.publisher,
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('すべての出版社'),
-                    ),
-                    ...p.publishers
-                        .map((publisher) => DropdownMenuItem<String?>(
-                              value: publisher,
-                              child: Text(publisher),
-                            )),
-                  ],
-                  onChanged: p.onPublisherChanged,
-                ),
-              ),
-              // 状態フィルター
-              Container(
-                margin: const EdgeInsets.only(right: 12),
-                child: DropdownButton<String>(
-                  hint: const Text('状態'),
-                  value: p.status,
-                  items: const [
-                    DropdownMenuItem<String>(
-                      value: null,
-                      child: Text('すべての状態'),
-                    ),
-                    DropdownMenuItem<String>(
-                      value: '正常',
-                      child: Text('正常'),
-                    ),
-                    DropdownMenuItem<String>(
-                      value: '破損',
-                      child: Text('破損'),
-                    ),
-                  ],
-                  onChanged: p.onStatusChanged,
-                ),
-              ),
-              // クリアボタン
-              ElevatedButton.icon(
-                onPressed: () {
-                  p.onSearchChanged('');
-                  p.onPublisherChanged(null);
-                  p.onStatusChanged(null);
-                  p.applyFilters();
-                },
-                icon: const Icon(Icons.clear),
-                label: const Text('クリア'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.grey[200],
-                  foregroundColor: Colors.black87,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-Widget buildStatsPanel(
-    BookTableProvider p, List<Map<String, dynamic>> tableProperty) {
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-    decoration: BoxDecoration(
-      color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
-      border: Border(bottom: BorderSide(color: Colors.grey[300]!)),
-    ),
-    child: Row(
-      children: [
-        Icon(Icons.library_books, color: const Color(0xFF4CAF50)),
-        const SizedBox(width: 8),
-        Text(
-          '総蔵書数: ${p.books.length}冊',
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF4CAF50),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Text(
-          '表示中: ${p.filteredBooks.length}冊',
-          style: const TextStyle(
-            fontSize: 14,
-            color: Colors.grey,
-          ),
-        ),
-        const Spacer(),
-        Text(
-          '正常: ${p.filteredBooks.where((b) => b['is_broke'] != true).length}冊',
-          style: const TextStyle(fontSize: 12, color: Color(0xFF4CAF50)),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          '破損: ${p.filteredBooks.where((b) => b['is_broke'] == true).length}冊',
-          style: const TextStyle(fontSize: 12, color: Colors.orange),
-        ),
-      ],
-    ),
-  );
-}
-
-Widget buildContent(BuildContext context, BookTableProvider p,
-    List<Map<String, dynamic>> tableProperty, String table) {
-  if (p.isLoading) {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CircularProgressIndicator(color: Color(0xFF4CAF50)),
-          SizedBox(height: 16),
-          Text('蔵書データを読み込み中...'),
-        ],
-      ),
-    );
-  }
-
-  if (p.error != null) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error, size: 64, color: Colors.red),
-          const SizedBox(height: 16),
-          Text('エラーが発生しました'),
-          const SizedBox(height: 8),
-          Text(p.error!, style: const TextStyle(color: Colors.red)),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: () => p.loadBooks(),
-            child: const Text('再読み込み'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  if (p.books.isEmpty) {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.book_outlined, size: 64, color: Colors.grey),
-          SizedBox(height: 16),
-          Text(
-            '蔵書がありません',
-            style: TextStyle(fontSize: 18, color: Colors.grey),
-          ),
-          SizedBox(height: 8),
-          Text(
-            '本を登録してください',
-            style: TextStyle(color: Colors.grey),
-          ),
-        ],
-      ),
-    );
-  }
-
-  if (p.filteredBooks.isEmpty) {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.search_off, size: 64, color: Colors.grey),
-          SizedBox(height: 16),
-          Text(
-            '検索条件に一致する本がありません',
-            style: TextStyle(fontSize: 18, color: Colors.grey),
-          ),
-          SizedBox(height: 8),
-          Text(
-            'フィルター条件を変更してください',
-            style: TextStyle(color: Colors.grey),
-          ),
-        ],
-      ),
-    );
-  }
-
-  return RefreshIndicator(
-    onRefresh: () async => p.loadBooks(),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Container(
-        width: MediaQuery.of(context).size.width * 1.3, // テーブル幅を調整
-        child: BookTable(tableProperty: tableProperty, table: table),
-      ),
-    ),
   );
 }

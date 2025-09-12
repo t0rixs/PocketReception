@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:pocket_reception/provider.dart';
-import 'package:provider/provider.dart';
 import 'package:pocket_reception/utils.dart';
 
 class LibraryRentPage extends StatelessWidget {
@@ -28,23 +26,9 @@ class LibraryRentPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('蔵書一覧'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => p.loadBooks(),
-          ),
-        ],
+        title: const Text('貸出履歴'),
       ),
-      body: Column(
-        children: [
-          buildFilterPanel(p),
-          buildStatsPanel(p, tableProperty),
-          Expanded(
-            child: buildContent(context, p, tableProperty, 'rent'),
-          ),
-        ],
-      ),
+      body: const RentTable(),
     );
   }
 }

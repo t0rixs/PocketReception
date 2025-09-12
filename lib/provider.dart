@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class UserProvider with ChangeNotifier {
   String _availableLibrary = '';
@@ -13,6 +12,13 @@ class UserProvider with ChangeNotifier {
 class BookProvider with ChangeNotifier {
   List<Map<String, dynamic>> _willRentBooks = [];
   List<Map<String, dynamic>> get willRentBooks => _willRentBooks;
+  bool _nodata = false;
+  bool get nodata => _nodata;
+  void setNodata(bool nodata) {
+    _nodata = nodata;
+    notifyListeners();
+  }
+
   void addWillRentBooks(List<Map<String, dynamic>> books) {
     _willRentBooks.addAll(books);
     notifyListeners();
@@ -20,6 +26,11 @@ class BookProvider with ChangeNotifier {
 
   void clearWillRentBooks() {
     _willRentBooks.clear();
+    notifyListeners();
+  }
+
+  void removeWillRentBook(String isbn13) {
+    _willRentBooks.removeWhere((book) => book['isbn13'] == isbn13);
     notifyListeners();
   }
 }
@@ -38,188 +49,42 @@ class ExistedBookProvider with ChangeNotifier {
   }
 }
 
-class BookTableProvider with ChangeNotifier {
-  // state
-  List<Map<String, dynamic>> _books = [];
-  List<Map<String, dynamic>> _filtered = [];
-  bool _loading = false;
-  String? _error;
-  bool _hasLoadedOnce = false;
 
-  // filters
-  String _query = '';
-  String? _publisher;
-  String? _status; // '正常' / '破損' / null
-  String _sortBy = 'created_at';
-  bool _asc = false;
-
-  // getters
-  List<Map<String, dynamic>> get books => _books;
-  List<Map<String, dynamic>> get filteredBooks => _filtered;
-  bool get isLoading => _loading;
-  String? get error => _error;
-  String? get selectedPublisher => _publisher;
-  String? get selectedStatus => _status;
-  String get sortBy => _sortBy;
-  bool get sortAscending => _asc;
-  bool get hasLoadedOnce => _hasLoadedOnce;
-  void setHasLoadedOnce(bool hasLoadedOnce) {
-    _hasLoadedOnce = hasLoadedOnce;
+class ReturnProvider with ChangeNotifier {
+  Map<String, dynamic> _willReturnBook = {};
+  Map<String, dynamic> get willReturnBook => _willReturnBook;
+  int _process = 0;
+  int get process => _process;
+  String _title = '';
+  String get title => _title;
+  String _thumbnail = '';
+  String get thumbnail => _thumbnail;
+  DateTime? _dueAt;
+  DateTime? get dueAt => _dueAt;
+  int? _daysLeft;
+  int? get daysLeft => _daysLeft;
+  Future<void> setWillReturnBook(Map<String, dynamic> data, String title,
+      String thumbnail, DateTime? dueAt, int? daysLeft) async {
+    _title = title;
+    _thumbnail = thumbnail;
+    _dueAt = dueAt;
+    _daysLeft = daysLeft;
+    _willReturnBook = data;
     notifyListeners();
   }
 
-  List<String> get publishers {
-    final s = <String>{};
-    for (final b in _books) {
-      final p = b['publisher'] as String?;
-      if (p != null && p.isNotEmpty) s.add(p);
-    }
-    final l = s.toList()..sort();
-    return l;
-  }
-
-  // public APIs ---------------------------------------------------------------
-
-  void setSearch(String q) {
-    _query = q;
-    _applyFilters();
-  }
-
-  void setPublisher(String? p) {
-    _publisher = p;
-    _applyFilters();
-  }
-
-  void setStatus(String? s) {
-    _status = s;
-    _applyFilters();
-  }
-
-  void setSort(String field) {
-    if (_sortBy == field) {
-      _asc = !_asc;
-    } else {
-      _sortBy = field;
-      _asc = true;
-    }
-    _applyFilters();
-  }
-
-  // internal ------------------------------------------------------------------
-  void _applyFilters() {
-    _filtered = _books.where((b) {
-      // query
-      if (_query.isNotEmpty) {
-        final q = _query.toLowerCase();
-        final title = (b['title'] as String? ?? '').toLowerCase();
-        final authors =
-            ((b['authors'] as List?)?.join(', ') ?? '').toLowerCase();
-        final isbn = (b['isbn13'] as String? ?? '').toLowerCase();
-        if (!(title.contains(q) || authors.contains(q) || isbn.contains(q))) {
-          return false;
-        }
-      }
-      // publisher
-      if (_publisher != null && b['publisher'] != _publisher) return false;
-
-      // status
-      if (_status != null) {
-        final broke = b['is_broke'] == true;
-        if (_status == '正常' && broke) return false;
-        if (_status == '破損' && !broke) return false;
-      }
-      return true;
-    }).toList();
-
-    _filtered.sort((a, b) {
-      final av = a[_sortBy];
-      final bv = b[_sortBy];
-      int cmp;
-      if (av == null && bv == null)
-        cmp = 0;
-      else if (av == null)
-        cmp = -1;
-      else if (bv == null)
-        cmp = 1;
-      else if (av is String && bv is String)
-        cmp = av.compareTo(bv);
-      else if (av is List && bv is List)
-        cmp = av.join(', ').compareTo(bv.join(', '));
-      else
-        cmp = av.toString().compareTo(bv.toString());
-      return _asc ? cmp : -cmp;
-    });
+  void clearWillReturnBook() {
+    _willReturnBook.clear();
     notifyListeners();
   }
 
-  void setSortBy(String sortBy) {
-    _sortBy = sortBy;
+  Future<void> setProcess(int process) async {
+    _process = process;
     notifyListeners();
   }
 
-  void setSortAscending(bool sortAscending) {
-    _asc = sortAscending;
+  void incrementProcess() {
+    _process++;
     notifyListeners();
-  }
-
-  String? get publisher => _publisher;
-  void setSelectedPublisher(String publisher) {
-    _publisher = publisher;
-    notifyListeners();
-  }
-
-  String _searchQuery = '';
-  String? get searchQuery => _searchQuery;
-  void onSearchChanged(String query) {
-    _searchQuery = query;
-    notifyListeners();
-  }
-
-  String? get status => _status;
-  void setSelectedStatus(String status) {
-    _status = status;
-    notifyListeners();
-  }
-
-  void onPublisherChanged(String? publisher) {
-    _publisher = publisher;
-    notifyListeners();
-  }
-
-  void onStatusChanged(String? status) {
-    _status = status;
-    notifyListeners();
-  }
-
-  void applyFilters() {
-    _applyFilters();
-  }
-
-  void loadBooks() {
-    _loadBooks();
-  }
-
-  Future<void> _loadBooks() async {
-    _loading = true;
-    _error = null;
-    notifyListeners();
-    try {
-      final uid = Supabase.instance.client.auth.currentUser?.id;
-      if (uid == null) throw Exception('not signed in');
-
-      final rows = await Supabase.instance.client
-          .from('book')
-          .select('*')
-          .eq('owner_id', uid)
-          .order('created_at', ascending: false);
-
-      _books = List<Map<String, dynamic>>.from(rows as List);
-      _applyFilters();
-    } catch (e) {
-      _error = e.toString();
-    } finally {
-      _loading = false;
-      notifyListeners();
-    }
   }
 }
