@@ -312,12 +312,14 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
   Future<void> _entryBooks() async {
     setState(() => _isLoading = true);
     try {
-      final nodata = Provider.of<BookProvider>(context, listen: false).nodata;
       List<Map<String, dynamic>> books =
           Provider.of<BookProvider>(context, listen: false).willRentBooks;
+
+      final nodata = Provider.of<BookProvider>(context, listen: false).nodata;
+      await checkNodata(books, context);
       debugPrint('登録する本: ${books}');
 
-      if (nodata) {
+      if (nodata.isNotEmpty) {
         books = await _showAdjustDialog(books) ?? [];
       }
 
@@ -415,7 +417,7 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
                 height: 200,
                 child: ListView.builder(
                   itemBuilder: (context, index) =>
-                      rentBookList(books[index], context),
+                      nodataBookList(books[index], context),
                   itemCount: books.length,
                 ),
               ),
@@ -423,34 +425,97 @@ class _FinalEntryPageState extends State<FinalEntryPage> {
   }
 }
 
-Future<Map<String, dynamic>> rent(
-    Map<String, dynamic> book, BuildContext context) async {
-  final rent = await Supabase.instance.client
-      .from('rent')
-      .select('due_at')
-      .eq('book_id', book['id'])
-      .isFilter('returned_at', null)
-      .single();
-  final rentbook = Map<String, dynamic>.from(rent as Map<String, dynamic>);
-  bool nodata = Provider.of<BookProvider>(context, listen: false).nodata;
-  if (rentbook['title'] == null) {
-    nodata = true;
-  } else if (rentbook['authors'] == null) {
-    nodata = true;
-  } else if (rentbook['publisher'] == null) {
-    nodata = true;
-  } else if (rentbook['published_at'] == null) {
-    nodata = true;
+Future<void> checkNodata(
+    List<Map<String, dynamic>> books, BuildContext context) async {
+  List<String> nodata =
+      await Provider.of<BookProvider>(context, listen: false).nodata;
+  for (final book in books) {
+    if (book['title'] == null) {
+      nodata.add(book['id']);
+    } else if (book['authors'] == null) {
+      nodata.add(book['id']);
+    } else if (book['publisher'] == null) {
+      nodata.add(book['id']);
+    } else if (book['published_at'] == null) {
+      nodata.add(book['id']);
+    }
   }
-  Provider.of<BookProvider>(context, listen: false).setNodata(nodata);
-  return rentbook;
+  await Provider.of<BookProvider>(context, listen: false).setNodata(nodata);
 }
 
 Widget rentBookList(Map<String, dynamic> book, BuildContext context) {
-  return FutureBuilder<Map<String, dynamic>>(
-    future: rent(book, context),
-    builder: (context, snapshot) {
-      return Card(
+  return Card(
+    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    elevation: 2,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
+    ),
+    child: SizedBox(
+      height: 120,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.all(12),
+            child: SizedBox(
+              height: 96,
+              child: Image.network(proxiedUrl(book['thumbnail']),
+                  fit: BoxFit.cover),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        book['title'] ?? '',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        (book['authors'] as List?)?.join(', ') ?? '',
+                        style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget nodataBookList(Map<String, dynamic> book, BuildContext context) {
+  final nodata = Provider.of<BookProvider>(context, listen: false).nodata;
+  if (nodata.contains(book['id'])) {
+    return const SizedBox.shrink();
+  }
+  return Consumer<BookProvider>(
+    builder: (context, provider, child) => GestureDetector(
+      onTap: () async {
+        book = await _bookinfoChanger(book, context);
+        nodata.remove(book['id']);
+        await Provider.of<BookProvider>(context, listen: false)
+            .setNodata(nodata);
+      },
+      child: Card(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         elevation: 2,
         shape: RoundedRectangleBorder(
@@ -482,7 +547,7 @@ Widget rentBookList(Map<String, dynamic> book, BuildContext context) {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            book['title'] ?? '',
+                            book['title'] ?? 'タイトル:未設定',
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -491,13 +556,30 @@ Widget rentBookList(Map<String, dynamic> book, BuildContext context) {
                             maxLines: 1,
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            (book['authors'] as List?)?.join(', ') ?? '',
-                            style: TextStyle(
-                                fontSize: 14, color: Colors.grey[600]),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          ),
+                          if (book['authors'] != null)
+                            Text(
+                              ('著者:未設定'),
+                              style: TextStyle(
+                                  fontSize: 14, color: Colors.grey[600]),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          if (book['publisher'] != null)
+                            Text(
+                              ('出版社:未設定'),
+                              style: TextStyle(
+                                  fontSize: 14, color: Colors.grey[600]),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          if (book['published_at'] != null)
+                            Text(
+                              ('出版日:未設定'),
+                              style: TextStyle(
+                                  fontSize: 14, color: Colors.grey[600]),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
                         ],
                       ),
                     ],
@@ -507,9 +589,53 @@ Widget rentBookList(Map<String, dynamic> book, BuildContext context) {
             ],
           ),
         ),
-      );
-    },
+      ),
+    ),
   );
+}
+
+Future<Map<String, dynamic>> _bookinfoChanger(
+    Map<String, dynamic> book, BuildContext context) async {
+  AlertDialog(
+    title: Text('本の情報を変更します'),
+    actions: [
+      if (book['title'] != null)
+        TextField(
+          decoration: InputDecoration(hintText: 'タイトル'),
+          onChanged: (value) {
+            book['title'] = value;
+          },
+        ),
+      if (book['authors'] != null)
+        TextField(
+          decoration: InputDecoration(
+            hintText: '著者',
+          ),
+          onChanged: (value) {
+            book['authors'] = value;
+          },
+        ),
+      if (book['publisher'] != null)
+        TextField(
+          decoration: InputDecoration(
+            hintText: '出版社',
+          ),
+          onChanged: (value) {
+            book['publisher'] = value;
+          },
+        ),
+      if (book['published_at'] != null)
+        TextField(
+          decoration: InputDecoration(
+            hintText: '出版日',
+          ),
+          onChanged: (value) {
+            book['published_at'] = value;
+          },
+        ),
+    ],
+  );
+  return book;
 }
 
 // スキャナーオーバーレイ

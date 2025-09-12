@@ -12,9 +12,14 @@ class UserProvider with ChangeNotifier {
 class BookProvider with ChangeNotifier {
   List<Map<String, dynamic>> _willRentBooks = [];
   List<Map<String, dynamic>> get willRentBooks => _willRentBooks;
-  bool _nodata = false;
-  bool get nodata => _nodata;
-  void setNodata(bool nodata) {
+  List<String> _nodata = [];
+  List<String> get nodata => _nodata;
+  Future<void> clearNodata() async {
+    _nodata.clear();
+    notifyListeners();
+  }
+
+  Future<void> setNodata(List<String> nodata) async {
     _nodata = nodata;
     notifyListeners();
   }
