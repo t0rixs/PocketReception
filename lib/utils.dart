@@ -350,9 +350,11 @@ final router = GoRouter(
         return LibraryShell(selectedIndex: selectedIndex, child: child);
       },
       routes: [
+
         GoRoute(path: '/lib', builder: (_, __) => const CollectionPage()),
         GoRoute(path: '/lib/rent', builder: (_, __) => const LibraryRentPage()),
         GoRoute(path: '/lib/return', builder: (_, __) => LibraryReturnPage()),
+
         GoRoute(path: '/lib/lost', builder: (_, __) => const LibraryLostPage()),
         GoRoute(path: '/lib/entry', builder: (_, __) => EntryPage()),
         GoRoute(
@@ -446,7 +448,7 @@ class LibraryShell extends StatelessWidget {
                   NavigationRailDestination(
                       icon: Icon(Icons.book), label: Text('蔵書確認')),
                   NavigationRailDestination(
-                      icon: Icon(Icons.book), label: Text('貸出の確認')),
+                      icon: Icon(Icons.book), label: Text('貸出履歴')),
                   NavigationRailDestination(
                       icon: Icon(Icons.assignment_return),
                       label: Text('返却処理の確認')),
@@ -486,6 +488,7 @@ String proxiedUrl(String original) {
   return "$base?url=${Uri.encodeComponent(original.replaceFirst('http://', 'https://'))}";
 }
 
+
 /// RentTable専用コンポーネント
 class RentTable extends StatefulWidget {
   const RentTable({super.key});
@@ -515,11 +518,13 @@ class _RentTableState extends State<RentTable> {
   }
 
   Future<void> _loadBooks() async {
+
     try {
       setState(() {
         isLoading = true;
         error = null;
       });
+
 
       final currentUser = Supabase.instance.client.auth.currentUser;
       if (currentUser == null) {
@@ -549,10 +554,12 @@ class _RentTableState extends State<RentTable> {
     }
   }
 
+
   void _updatePublishersList() {
     final publisherSet = <String>{};
     for (final book in books) {
       final publisher = book['book']?['publisher'] as String?;
+
       if (publisher != null && publisher.isNotEmpty) {
         publisherSet.add(publisher);
       }
@@ -564,10 +571,12 @@ class _RentTableState extends State<RentTable> {
     filteredBooks = books.where((book) {
       // 検索クエリでフィルタ
       if (searchQuery.isNotEmpty) {
+
         final title = (book['book']?['title'] as String? ?? '').toLowerCase();
         final authors = ((book['book']?['authors'] as List?)?.join(', ') ?? '')
             .toLowerCase();
         final isbn = (book['book']?['isbn13'] as String? ?? '').toLowerCase();
+
         final query = searchQuery.toLowerCase();
 
         if (!title.contains(query) &&
@@ -579,7 +588,9 @@ class _RentTableState extends State<RentTable> {
 
       // 出版社でフィルタ
       if (selectedPublisher != null) {
+
         if (book['book']?['publisher'] != selectedPublisher) {
+
           return false;
         }
       }
@@ -589,6 +600,7 @@ class _RentTableState extends State<RentTable> {
         final isChecked = book['rent_state'] == '完了';
         if (selectedStatus == '返却済み' && !isChecked) return false;
         if (selectedStatus == '貸出中' && isChecked) return false;
+
       }
 
       return true;
@@ -596,6 +608,7 @@ class _RentTableState extends State<RentTable> {
 
     // ソート
     filteredBooks.sort((a, b) {
+
       dynamic aValue;
       dynamic bValue;
 
@@ -625,6 +638,7 @@ class _RentTableState extends State<RentTable> {
           bValue = b[sortBy];
       }
 
+
       if (aValue == null && bValue == null) return 0;
       if (aValue == null) return sortAscending ? -1 : 1;
       if (bValue == null) return sortAscending ? 1 : -1;
@@ -642,28 +656,36 @@ class _RentTableState extends State<RentTable> {
     });
   }
 
+
   void _onSearchChanged(String query) {
+
     setState(() {
       searchQuery = query;
       _applyFilters();
     });
   }
 
+
   void _onPublisherChanged(String? publisher) {
+
     setState(() {
       selectedPublisher = publisher;
       _applyFilters();
     });
   }
 
+
   void _onStatusChanged(String? status) {
+
     setState(() {
       selectedStatus = status;
       _applyFilters();
     });
   }
 
+
   void _onSortChanged(String field) {
+
     setState(() {
       if (sortBy == field) {
         sortAscending = !sortAscending;
@@ -865,6 +887,7 @@ class _RentTableState extends State<RentTable> {
   }
 
   Widget _buildTableHeader() {
+
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFF4CAF50).withValues(alpha: 0.1),
@@ -872,6 +895,7 @@ class _RentTableState extends State<RentTable> {
       ),
       child: Row(
         children: [
+
           _buildHeaderCell('表紙', 60, null),
           _buildHeaderCell('書籍名', 200, 'book_id'),
           _buildHeaderCell('借りた人', 150, 'user_id'),
@@ -886,12 +910,12 @@ class _RentTableState extends State<RentTable> {
 
   Widget _buildHeaderCell(String title, double width, String? sortField) {
     final isCurrentSort = sortBy == sortField;
-
     return Container(
       width: width,
       padding: const EdgeInsets.all(12),
       child: GestureDetector(
         onTap: sortField != null ? () => _onSortChanged(sortField) : null,
+
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -921,14 +945,17 @@ class _RentTableState extends State<RentTable> {
     );
   }
 
+
   Widget _buildTableRow(Map<String, dynamic> book, int index) {
     final isEven = index % 2 == 0;
+
 
     return Container(
       decoration: BoxDecoration(
         color: isEven ? Colors.white : Colors.grey[50],
         border: Border(bottom: BorderSide(color: Colors.grey[200]!)),
       ),
+
       child: Row(
         children: [
           // 表紙
@@ -1225,5 +1252,6 @@ Widget bottomBar(BuildContext context, int selectedIndex) {
       ];
       context.go(routes[index]);
     },
+
   );
 }
