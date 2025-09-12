@@ -1282,7 +1282,7 @@ class LibraryReturnPage extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             const Text(
-              '• 破損がない場合は「正常」を選択\n• 破損がある場合は「保留」を選択\n• 本が見つからない場合は適切な対応を行ってください',
+              '本の状態確認を開始しますか？',
               style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
@@ -1304,26 +1304,13 @@ class LibraryReturnPage extends StatelessWidget {
           ),
           ElevatedButton.icon(
             onPressed: () async {
-              await _updateRentStatus(context, rentbook, '完了');
+              context.pop();
+              context.push('/lib/return/process', extra: rentbook);
             },
             icon: const Icon(Icons.check_circle),
-            label: const Text('正常'),
+            label: const Text('はい'),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF4CAF50),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-          ),
-          ElevatedButton.icon(
-            onPressed: () async {
-              await _updateRentStatus(context, rentbook, '保留');
-            },
-            icon: const Icon(Icons.pending),
-            label: const Text('保留'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF9800),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -1333,31 +1320,6 @@ class LibraryReturnPage extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _updateRentStatus(BuildContext context,
-      Map<String, dynamic> rentbook, String status) async {
-    final c = Supabase.instance.client;
-    try {
-      await c
-          .from('rent')
-          .update({'rent_state': status}).eq('id', rentbook['id']);
-      if (context.mounted) {
-        Navigator.of(context).pop();
-        context.pushReplacement(
-            '/lib/return?ts=${DateTime.now().millisecondsSinceEpoch}');
-      }
-    } catch (e) {
-      if (context.mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('更新に失敗しました: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
   }
 
   // 共通のヘルパーメソッド
@@ -1503,84 +1465,299 @@ class LibraryReturnProcessPage extends StatefulWidget {
 class _LibraryReturnProcessPageState extends State<LibraryReturnProcessPage> {
   final c = Supabase.instance.client;
   int page = 1;
+  ValueNotifier<int> reload = ValueNotifier<int>(0);
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: appBar(context, const Text('返却処理')) as PreferredSizeWidget,
-      body: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      appBar: AppBar(
+        title: const Text('返却処理'),
+        centerTitle: true,
+        elevation: 0,
+        backgroundColor: Colors.white,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            decoration: const BoxDecoration(
+              border:
+                  Border(bottom: BorderSide(color: Colors.black12, width: 1)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black12,
+                  offset: Offset(0, 1),
+                  blurRadius: 2,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      body: ValueListenableBuilder<int>(
+        valueListenable: reload,
+        builder: (context, value, child) => Container(
+          color: const Color(0xFF4CAF50).withValues(alpha: 0.05),
+          child: Column(
             children: [
-              (page > 1)
-                  ? GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          page--;
-                        });
-                      },
-                      child: Container(
-                        width: 100,
-                        height: 100,
-                        child: const Icon(Icons.arrow_back_ios),
-                      ),
-                    )
-                  : const SizedBox(
-                      width: 100,
-                      height: 100,
-                    ),
+              // 書籍情報ヘッダー
               Container(
-                width: 400,
-                child: Image.network(c.storage
-                    .from('public_bucket')
-                    .getPublicUrl(widget.rentbook[page == 1
-                            ? 'front_cover'
-                            : page == 2
-                                ? 'back_cover'
-                                : 'shelf_location'] ??
-                        '')),
-              ),
-              (page < 3)
-                  ? GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          page++;
-                        });
-                      },
-                      child: Container(
-                        width: 100,
-                        height: 100,
-                        child: const Icon(Icons.arrow_forward_ios),
-                      ),
-                    )
-                  : const SizedBox(
-                      width: 100,
-                      height: 100,
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                margin: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
                     ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.book, color: const Color(0xFF4CAF50)),
+                        const SizedBox(width: 8),
+                        Text(
+                          '返却確認',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF4CAF50),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${widget.rentbook['book']['title'] ?? 'タイトル不明'}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (widget.rentbook['authors'] != null)
+                      Text(
+                        '著者: ${(widget.rentbook['authors'] as List).join(', ')}',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
+              // 画像表示エリア
+              Expanded(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    children: [
+                      // ページインジケーター
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _buildPageIndicator(1, '表紙'),
+                            const SizedBox(width: 16),
+                            _buildPageIndicator(2, '裏表紙'),
+                            const SizedBox(width: 16),
+                            _buildPageIndicator(3, '保管場所'),
+                          ],
+                        ),
+                      ),
+
+                      // 画像表示
+                      Expanded(
+                        child: Row(
+                          children: [
+                            // 前へボタン
+                            Container(
+                              width: 60,
+                              child: page > 1
+                                  ? IconButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          page--;
+                                        });
+                                      },
+                                      icon: const Icon(Icons.arrow_back_ios),
+                                      style: IconButton.styleFrom(
+                                        backgroundColor: const Color(0xFF4CAF50)
+                                            .withValues(alpha: 0.1),
+                                        foregroundColor:
+                                            const Color(0xFF4CAF50),
+                                      ),
+                                    )
+                                  : const SizedBox(),
+                            ),
+
+                            // 画像
+                            Expanded(
+                              child: Container(
+                                margin:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: Colors.grey[300]!),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.network(
+                                    c.storage
+                                        .from('public_bucket')
+                                        .getPublicUrl(widget.rentbook[page == 1
+                                                ? 'front_cover'
+                                                : page == 2
+                                                    ? 'back_cover'
+                                                    : 'shelf_location'] ??
+                                            ''),
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return Container(
+                                        color: Colors.grey[100],
+                                        child: const Center(
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Icon(Icons.image_not_supported,
+                                                  size: 48, color: Colors.grey),
+                                              SizedBox(height: 8),
+                                              Text('画像を読み込めませんでした'),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            // 次へボタン
+                            Container(
+                              width: 60,
+                              child: page < 3
+                                  ? IconButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          page++;
+                                        });
+                                      },
+                                      icon: const Icon(Icons.arrow_forward_ios),
+                                      style: IconButton.styleFrom(
+                                        backgroundColor: const Color(0xFF4CAF50)
+                                            .withValues(alpha: 0.1),
+                                        foregroundColor:
+                                            const Color(0xFF4CAF50),
+                                      ),
+                                    )
+                                  : const SizedBox(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // アクションボタン
+              Container(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () async {
+                          await c.from('rent').update({'rent_state': '完了'}).eq(
+                              'id', widget.rentbook['id']);
+                          context.go(
+                              '/lib/return?ts=${DateTime.now().millisecondsSinceEpoch}');
+                        },
+                        icon: const Icon(Icons.check_circle),
+                        label: const Text('返却処理を完了する'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF4CAF50),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          showDialog(
+                              context: context,
+                              builder: (context) => _holdingReturn(
+                                  widget.rentbook['shelf_location']));
+                        },
+                        icon: const Icon(Icons.pause_circle),
+                        label: const Text('保留する'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFF9800),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              ElevatedButton(
-                  onPressed: () async {
-                    await c.from('rent').update({'rent_state': '完了'}).eq(
-                        'id', widget.rentbook['id']);
-                    context.go(
-                        '/lib/return?ts=${DateTime.now().millisecondsSinceEpoch}');
-                  },
-                  child: const Text('返却処理を完了する')),
-              ElevatedButton(
-                  onPressed: () {
-                    showDialog(
-                        context: context,
-                        builder: (context) =>
-                            _holdingReturn(widget.rentbook['shelf_location']));
-                  },
-                  child: const Text('保留する')),
-            ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPageIndicator(int pageNumber, String label) {
+    final isActive = page == pageNumber;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          page = pageNumber;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isActive
+              ? const Color(0xFF4CAF50)
+              : const Color(0xFF4CAF50).withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isActive ? Colors.white : const Color(0xFF4CAF50),
+            fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+            fontSize: 12,
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1588,32 +1765,94 @@ class _LibraryReturnProcessPageState extends State<LibraryReturnProcessPage> {
   Widget _holdingReturn(String picture) {
     String reason = '';
     return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      title: Row(
+        children: [
+          Icon(Icons.pause_circle, color: const Color(0xFFFF9800)),
+          const SizedBox(width: 8),
+          const Text('返却保留'),
+        ],
+      ),
       content: SizedBox(
         width: 400,
-        height: 400,
-        child: TextField(
-          decoration: InputDecoration(
-            hintText: '保留理由を入力してください',
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (value) {
-            setState(() {
-              reason = value;
-            });
-          },
-          autofocus: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFF9800).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                    color: const Color(0xFFFF9800).withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline,
+                      color: const Color(0xFFFF9800), size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '返却処理を保留する理由を入力してください。',
+                      style: TextStyle(
+                        color: const Color(0xFFFF9800),
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              decoration: InputDecoration(
+                hintText: '保留理由を入力してください',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                prefixIcon: const Icon(Icons.edit),
+              ),
+              onChanged: (value) {
+                setState(() {
+                  reason = value;
+                });
+              },
+              autofocus: true,
+              maxLines: 3,
+            ),
+          ],
         ),
       ),
       actions: [
-        ElevatedButton(
-            onPressed: () async {
-              await c.from('rent').update({'rent_state': reason}).eq(
-                  'id', widget.rentbook['id']);
-              context.pop();
-              context.pushReplacement(
-                  '/lib/return?ts=${DateTime.now().millisecondsSinceEpoch}');
-            },
-            child: const Text('OK')),
+        TextButton(
+          onPressed: () => context.pop(),
+          child: const Text('キャンセル'),
+        ),
+        ElevatedButton.icon(
+          onPressed: reason.trim().isEmpty
+              ? null
+              : () async {
+                  await c.from('rent').update({'rent_state': reason}).eq(
+                      'id', widget.rentbook['id']);
+                  context.pop();
+                  context.pushReplacement(
+                      '/lib/return?ts=${DateTime.now().millisecondsSinceEpoch}');
+                  reload.value++;
+                },
+          icon: const Icon(Icons.check),
+          label: const Text('保留する'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFFF9800),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        ),
       ],
     );
   }

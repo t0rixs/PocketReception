@@ -678,8 +678,13 @@ class _CameraPreviewWidgetState extends State<CameraPreviewWidget> {
     if (cameras.isEmpty) {
       throw StateError('カメラが見つかりませんでした');
     }
+    final backCamera = cameras.firstWhere(
+      (c) => c.lensDirection == CameraLensDirection.back,
+      orElse: () => cameras.first,
+    );
+
     _controller = CameraController(
-      cameras.first,
+      backCamera,
       ResolutionPreset.medium,
       enableAudio: false,
     );

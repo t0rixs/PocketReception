@@ -728,7 +728,7 @@ class _RentTableState extends State<RentTable> {
           Icon(Icons.library_books, color: const Color(0xFF4CAF50)),
           const SizedBox(width: 8),
           Text(
-            '総貸出数: ${books.length}冊',
+            '総貸出履歴数: ${books.length}冊',
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -750,7 +750,7 @@ class _RentTableState extends State<RentTable> {
           ),
           const SizedBox(width: 12),
           Text(
-            '返却処理中: ${filteredBooks.where((b) => b['rent_state'] != null && b['rent_state'] != '完了').length}冊',
+            '処理中: ${filteredBooks.where((b) => b['rent_state'] != null && b['rent_state'] != '完了').length}冊',
             style: const TextStyle(fontSize: 12, color: Colors.orange),
           ),
           const SizedBox(width: 12),
@@ -1037,7 +1037,7 @@ class _RentTableState extends State<RentTable> {
                 book['rent_state'] == '完了'
                     ? '返却完了'
                     : book['returned_at'] != null
-                        ? '返却処理中'
+                        ? '処理中'
                         : '貸出中',
                 style: const TextStyle(
                   color: Colors.white,

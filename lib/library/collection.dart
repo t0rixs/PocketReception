@@ -360,6 +360,7 @@ class _CollectionPageState extends State<CollectionPage> {
           _buildHeaderCell('出版社', 120, 'publisher'),
           _buildHeaderCell('出版日', 100, 'published_at'),
           _buildHeaderCell('状態', 80, 'is_broke'),
+          _buildHeaderCell('貸出中の本', 80, 'operation'),
           _buildHeaderCell('登録日', 100, 'created_at'),
         ],
       ),
@@ -504,6 +505,13 @@ class _CollectionPageState extends State<CollectionPage> {
                   ),
                 ),
               ),
+            ),
+            80,
+          ),
+          _buildCell(
+            Text(
+              book['operation'] ?? '',
+              style: const TextStyle(fontSize: 12),
             ),
             80,
           ),
